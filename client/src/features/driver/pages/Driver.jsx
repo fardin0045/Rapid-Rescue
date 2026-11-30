@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
+import { api } from '../../../services/api';
+import WorkspaceShell from '../../../components/layout/WorkspaceShell';
+import { Feedback, StatePill, Surface, WorkTitle, outlineButton } from '../../../components/dashboard/Primitives';
+import useDriverGps from '../hooks/useDriverGps';
+import DriverConsole from './DriverConsole';
+import DriverHistory from './DriverHistory';
+import DriverProfile from './DriverProfile';
+
+const titles = {
+  console: ['My response dashboard', 'Manage availability, incoming emergencies, and the journey.'],
+  history: ['My trips', 'Review your emergency responses and completed journeys.'],
+  profile: ['My driver profile', 'Your assigned vehicle, approval, and location information.'],
+};
+
+export default function DriverPage({ user, onLogout }) {
+  const [params] = useSearchParams();
+  const tab = ['console', 'history', 'profile'].includes(params.get('tab')) ? params.get('tab') : 'console';
+  const [driver, setDriver] = useState(null);
+  const [assignments, setAssignments] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const gps = useDriverGps(Boolean(user?.id));
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [profile, history, incoming] = await Promise.all([
+        api('/drivers/me'), api('/drivers/me/assignments'), api('/drivers/me/offers'),
+      ]);
+      setDriver(profile); setAssignments(history); setOffers(incoming); setError('');
+    } catch (err) { setError(err.message); }
+    finally { if (!silent) setLoading(false); }
+  }, []);
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(true); }, 8000);
+    const onDispatch = () => refresh(true);
+    window.addEventListener('rr:dispatch', onDispatch);
+    return () => { window.clearInterval(timer); window.removeEventListener('rr:dispatch', onDispatch); };
+  }, [refresh]);
+
+  async function changeAvailability() {
+    if (!driver || busy) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const next = driver.availability === 'available' ? 'offline' : 'available';
+      const updated = await api('/drivers/me/availability', { method: 'PATCH', body: { availability: next } });
+      setDriver(updated);
+      setMessage(next === 'available' ? 'You are online and can receive requests.' : 'You are now offline.');
+      await refresh(true);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function offerDecision(id, decision) {
+    if (busy) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await api(`/drivers/me/offers/${id}/${decision}`, { method: 'POST' });
+      setMessage(decision === 'accept' ? 'Request accepted. Check the journey map below.' : 'Request declined.');
+      await refresh(true);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function advance(id, status) {
+    if (busy) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await api(`/drivers/me/assignments/${id}/status`, { method: 'PATCH', body: { status } });
+      setMessage('Trip status updated.'); await refresh(true);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  const activeTrip = assignments.find(item => item.active);
+  return <WorkspaceShell role="driver" user={user} activeTab={tab} onLogout={onLogout}>
+    <WorkTitle eyebrow={tab === 'console' ? 'DRIVER WORKSPACE' : 'DRIVER ACCOUNT'} title={titles[tab][0]}
+      subtitle={titles[tab][1]} tag={driver && <StatePill value={activeTrip ? activeTrip.status : driver.availability}/>}
+      action={<button type="button" onClick={() => refresh()} disabled={loading} className={outlineButton}><RefreshCw size={16}/>Refresh</button>}/>
+    <div className="mb-5"><Feedback error={error} success={message} onRetry={() => refresh()}/></div>
+    {loading && !driver ? <Surface><p className="!mb-0 text-sm text-[#73867A]" role="status">Loading your driver information…</p></Surface>
+    : driver && <>
+      {tab === 'console' && <DriverConsole driver={driver} gps={gps} busy={busy}
+        activeTrip={activeTrip} offers={offers} onToggle={changeAvailability}
+        onRespond={offerDecision} onAdvance={advance}
+        onHospitalSaved={() => { refresh(true); window.dispatchEvent(new Event('rr:route-change')); }}/>} 
+      {tab === 'history' && <DriverHistory assignments={assignments}/>} 
+      {tab === 'profile' && <DriverProfile driver={driver} user={user} gps={gps}/>} 
+    </>}
+  </WorkspaceShell>;
+}

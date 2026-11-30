@@ -1,0 +1,11 @@
+
+node_modules/
+client/dist/
+.env
+.env.local
+.demo-db/
+test-results/
+playwright-report/
+*.log
+
+.qa-db/

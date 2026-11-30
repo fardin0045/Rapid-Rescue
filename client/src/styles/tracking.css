@@ -1,0 +1,570 @@
+.live-journey {
+  border: 1px solid #dbe6e5;
+  border-radius: 20px;
+  overflow: hidden;
+  background: white;
+  margin: 18px 0;
+  box-shadow: 0 12px 34px #163e4510;
+}
+
+.journey-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  gap: 12px;
+}
+
+.journey-heading h2 {
+  margin: 4px 0 0;
+}
+
+.live-map {
+  height: 420px;
+  position: relative;
+  background: #e8efed;
+}
+
+.live-map .leaflet-container {
+  height: 100%;
+  width: 100%;
+  z-index: 0;
+}
+
+.recenter {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 400;
+  box-shadow: 0 3px 15px #102f3a25;
+}
+
+.route-caption {
+  position: absolute;
+  left: 14px;
+  bottom: 22px;
+  z-index: 400;
+  background: #173c42;
+  color: #fff;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.ambulance-marker > div {
+  height: 46px;
+  width: 46px;
+  background: #fff;
+  border: 3px solid #087f78;
+  border-radius: 15px;
+  box-shadow: 0 4px 18px #123d4455;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #087f78;
+}
+
+.ambulance-marker span {
+  font-size: 12px;
+  line-height: 9px;
+}
+
+.ambulance-marker b {
+  font-size: 22px;
+  line-height: 24px;
+}
+
+.journey-sheet {
+  padding: 22px 24px;
+}
+
+.journey-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid #e3eceb;
+  padding-bottom: 20px;
+  gap: 16px;
+}
+
+.journey-metrics > div {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  gap: 5px;
+}
+
+.journey-metrics b {
+  font-size: 24px;
+  color: #133f46;
+  letter-spacing: -0.5px;
+}
+
+.journey-metrics small {
+  grid-column: 2;
+  color: #6d7d85;
+  font-size: 11px;
+}
+
+.driver-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+}
+
+.driver-summary > div {
+  flex: 1;
+}
+
+.driver-summary small {
+  display: block;
+  color: #73818a;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.driver-monogram {
+  display: grid;
+  place-items: center;
+  background: #e1f1ed;
+  color: #08766d;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-weight: 700;
+}
+
+.tracking-freshness {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #287468;
+  flex-wrap: wrap;
+}
+
+.tracking-freshness.is-stale {
+  color: #9a640c;
+}
+
+.tracking-controls {
+  border-top: 1px solid #e3eceb;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+
+.tracking-controls .button-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.tracking-controls details {
+  padding: 12px 0;
+}
+
+.tracking-controls summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #546a74;
+}
+
+.tracking-controls select {
+  max-width: 160px;
+  display: block;
+  margin-top: 6px;
+}
+
+.gps-consent {
+  background: #f3f8f7;
+  padding: 16px;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+
+.arrival-note {
+  padding: 12px;
+  background: #e0f4e9;
+  color: #17624a;
+  border-radius: 8px;
+}
+
+.hospital-directory {
+  margin: 16px 0;
+  padding: 16px;
+  background: #f4f8f7;
+  border-radius: 12px;
+}
+
+.hospital-directory input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.driver-grid .live-journey {
+  margin: 16px -12px;
+}
+
+.badge.warn {
+  background: #fff1cf;
+  color: #8a5c09;
+}
+
+@media (max-width: 640px) {
+  .live-map {
+    height: 360px;
+  }
+
+  .journey-heading,
+  .journey-sheet {
+    padding: 17px;
+  }
+
+  .journey-heading {
+    align-items: flex-start;
+  }
+
+  .journey-heading .badge {
+    max-width: 120px;
+    text-align: center;
+    font-size: 11px;
+  }
+
+  .journey-metrics b {
+    font-size: 22px;
+  }
+
+  .recenter {
+    font-size: 11px;
+    right: 10px;
+  }
+
+  .tracking-controls .button-row button {
+    flex: 1 1 auto;
+  }
+
+  .driver-grid .live-journey {
+    margin: 16px -8px;
+  }
+
+  .route-caption {
+    max-width: 70%;
+    font-size: 11px;
+  }
+}
+
+.mobile-trip-bar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .mobile-trip-bar {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #123e45;
+    color: white;
+    z-index: 900;
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+    box-shadow: 0 -5px 24px #123e4520;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .mobile-trip-bar b {
+    font-size: 13px;
+  }
+
+  .mobile-trip-bar small {
+    display: block;
+    font-size: 11px;
+    margin-top: 5px;
+    color: #c6e5df;
+  }
+
+  .mobile-trip-bar strong {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .workspace:has(.mobile-trip-bar) {
+    padding-bottom: 85px;
+  }
+
+  .live-journey button {
+    min-height: 42px;
+  }
+}
+
+/* One trip surface: map and compact destination sheet share the viewport. */
+
+.driver-grid.active-trip-grid {
+  display: block;
+}
+
+.compact-trip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.compact-trip-grid > section {
+  min-width: 0;
+}
+
+.compact-trip-grid > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.compact-trip-grid > aside > * {
+  width: 100%;
+}
+
+.compact-trip-grid > aside .panel {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.active-trip-grid > aside {
+  display: none;
+}
+
+.live-journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  margin: 10px 0;
+}
+
+.journey-heading {
+  grid-column: 1/-1;
+  padding: 12px 18px;
+}
+
+.live-map {
+  height: clamp(380px, 60dvh, 660px);
+}
+
+.journey-sheet {
+  max-height: clamp(380px, 60dvh, 660px);
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+
+.journey-metrics {
+  padding-bottom: 10px;
+  gap: 8px;
+}
+
+.journey-metrics b {
+  font-size: 20px;
+}
+
+.driver-summary {
+  padding: 12px 0;
+}
+
+.trip-hospitals {
+  border-top: 1px solid #dbe6e5;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.trip-hospitals label {
+  font-weight: 600;
+}
+
+.trip-hospitals input {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.trip-hospitals small {
+  display: block;
+  font-size: 11px;
+  color: #637780;
+  margin: 5px 0;
+}
+
+.trip-hospital-results {
+  max-height: 210px;
+  overflow: auto;
+}
+
+.trip-hospital-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #e8eeee;
+  padding: 10px 0;
+}
+
+.trip-hospital-row > div {
+  min-width: 0;
+}
+
+.trip-hospital-row b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.trip-hospital-row button {
+  padding: 7px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .live-journey {
+    grid-template-columns: 1fr;
+  }
+
+  .live-map {
+    height: 30dvh;
+    min-height: 180px;
+  }
+
+  .journey-sheet {
+    max-height: 36dvh;
+    padding: 12px;
+  }
+
+  .journey-heading {
+    padding: 10px 12px;
+  }
+
+  .journey-heading h2 {
+    font-size: 18px;
+  }
+
+  .compact-trip-grid > aside {
+    flex-direction: column;
+  }
+
+  .compact-trip-grid > aside > * {
+    width: 100%;
+  }
+
+  .mobile-trip-bar {
+    display: none;
+  }
+
+  .workspace:has(.mobile-trip-bar) {
+    padding-bottom: 20px;
+  }
+}
+
+.workspace:has(.active-trip-grid) .page-title {
+  display: none;
+}
+
+.workspace:has(.active-trip-grid) .driver-toolbar {
+  display: none;
+}
+
+.active-trip-grid > section > .panel {
+  padding: 12px;
+}
+
+.active-trip-grid > section > .panel > h3,
+.active-trip-grid > section > .panel > p {
+  display: none;
+}
+
+.active-trip-grid .section-heading {
+  margin-bottom: 6px;
+}
+
+.active-trip-grid .live-map {
+  height: clamp(280px, calc(100dvh - 310px), 600px);
+}
+
+.active-trip-grid .journey-sheet {
+  max-height: clamp(280px, calc(100dvh - 310px), 600px);
+}
+
+.workspace:has(.compact-trip-grid) .page-title {
+  margin-bottom: 10px;
+}
+
+.workspace:has(.compact-trip-grid) .page-title h1 {
+  font-size: 24px;
+}
+
+.compact-trip-grid .live-journey {
+  display: block;
+}
+
+.compact-trip-grid .journey-sheet {
+  max-height: none;
+  overflow: visible;
+}
+
+.compact-trip-grid .live-map {
+  height: clamp(300px, 46dvh, 480px);
+}
+
+.compact-trip-grid > aside summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+
+.compact-trip-grid > aside details[open] > section {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .compact-trip-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .active-trip-grid .live-map {
+    height: 26dvh;
+    min-height: 160px;
+  }
+
+  .active-trip-grid .journey-sheet {
+    max-height: 32dvh;
+  }
+
+  .workspace:has(.compact-trip-grid) .page-title p {
+    display: none;
+  }
+}
+
+.location-permission-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  background: #edf6f3;
+  color: #174b44;
+  font-size: 12px;
+}
+
+.location-permission-bar span {
+  flex: 1;
+  min-width: 180px;
+}
+
+.location-permission-bar button {
+  background: white;
+  border: 1px solid #adc8c1;
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}

@@ -1,0 +1,11 @@
+/* Home-only design tokens. Tailwind classes handle layout and responsive styling.
+   Scoped variables avoid touching Reporter, Driver, or the global stylesheet. */
+.rr-home {
+  --rr-forest: #18342e;
+  --rr-emerald: #0c6655;
+  --rr-emerald-dark: #075246;
+  --rr-gold: #a77d36;
+  --rr-ivory: #fdfcf8;
+  --rr-muted: #63756b;
+  --rr-edge: #dfe9df;
+}
