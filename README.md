@@ -1,55 +1,257 @@
-# RapidRescue — Step 6E: Nearby Driver Dispatch
+# RapidRescue — Emergency Ambulance Response Platform
 
-This is a **patch for the latest refactored project**, **after** the Provider/Driver dashboard update and the Original Dashboard Layout Fix. It does **not** contain a complete stand-alone project. Its source files preserve the original workspace layout.
+RapidRescue is a full-stack MVP for coordinating emergency ambulance requests in Bangladesh. It includes reporter, driver, provider and administrator workspaces; geolocation-based dispatch; trip tracking; platform-controlled fare estimates; trip invoices; cash and SSLCommerz payment workflows; provider commission accounting; and administrative operations.
 
-## Installation on Windows
+> **Important safety and deployment notice:** This repository is a development/MVP system, not a certified emergency-dispatch service. It does not guarantee ambulance coverage, hospital acceptance, emergency response times, traffic priority, or continuous mobile background tracking. Do not advertise it as a live public emergency service until ambulance providers, hospitals, dispatch operations, security, privacy, regulatory requirements, payment settlement and production reliability have been independently verified. In Bangladesh, call **999** for immediate emergency assistance.
 
-1. Make a backup/copy of your current `RapidRescue` folder.
-2. Extract this ZIP. Copy the `client/` and `server/` folders into **the root of your current RapidRescue project** and approve replacement of matching files. They will merge into existing folders.
-3. **Do not replace** `.env`, `node_modules`, or your landing-page files/assets. None are supplied in this patch.
-4. In `C:\projects\RapidRescue` (or your actual project root), run:
+## Technology
+
+- Frontend: React, Vite, React Router, Tailwind CSS v4, Leaflet, Socket.IO client
+- Backend: Node.js 22+, Express 5, Mongoose 9, MongoDB Atlas, Socket.IO
+- Authentication: server-side sessions in HttpOnly cookies, bcrypt password hashes, role authorization
+- Payments: cash collection workflow and SSLCommerz hosted checkout integration
+- Currency: BDT, stored as integer paisa
+
+## Project structure
+
+```text
+Rapid-Rescue/
+├── client/
+│   └── src/
+│       ├── app/                 # Router and protected role routes
+│       ├── components/          # Shared layout, maps and UI primitives
+│       ├── features/
+│       │   ├── auth/            # Login and registration
+│       │   ├── home/            # Public landing pages and assets
+│       │   ├── reporter/        # SOS, history, incident tracking
+│       │   ├── driver/          # Offers, trip controls, driver history
+│       │   ├── provider/        # Fleet, drivers, operations and finance
+│       │   ├── admin/           # Approvals, requests, pricing, finance, audit
+│       │   └── payments/        # Invoice payment and gateway result pages
+│       ├── hooks/
+│       ├── services/            # API, geolocation and realtime clients
+│       ├── styles/
+│       └── utils/
+├── server/
+│   ├── data/                    # Hospital directory and attribution
+│   └── src/
+│       ├── config/
+│       ├── controllers/
+│       ├── middleware/
+│       ├── models/              # User, fleet, dispatch, fare, invoice, payment, ledger
+│       ├── routes/
+│       ├── seeds/
+│       ├── services/            # Dispatch, routing, fare, invoice, payment
+│       ├── sockets/
+│       ├── tests/
+│       └── validation/
+└── docs/                        # Setup, architecture and test guides
+```
+
+## Requirements
+
+- Node.js **22.12 or newer**
+- npm 10 or newer
+- MongoDB Atlas replica-set URI (the dispatch assignment workflow uses MongoDB transactions)
+- A public HTTPS API URL and SSLCommerz merchant credentials only if testing hosted online payments
+
+## Windows installation
+
+1. Extract the project ZIP into a folder such as `C:\projects\Rapid-Rescue`.
+2. Copy `.env.example` to `.env` in the project root.
+3. Set `MONGODB_URI` to your existing MongoDB Atlas connection string. Do not share or commit `.env`.
+4. Install dependencies from the project root:
+
    ```powershell
    npm install
+   ```
+
+5. Import hospitals if the hospital collection is not populated:
+
+   ```powershell
+   npm run seed:hospitals -w server
+   ```
+
+6. Initialize platform fare policies:
+
+   ```powershell
+   npm run seed:pricing -w server
+   ```
+
+7. If your database already contains completed trips from before invoice support was added, create their invoice records once:
+
+   ```powershell
+   npm run backfill:invoices -w server
+   ```
+
+8. Set a unique administrator email and a password of at least 12 characters in `.env`, then create the administrator:
+
+   ```powershell
+   npm run seed:admin -w server
+   ```
+
+9. Start the frontend and backend:
+
+   ```powershell
    npm run dev
    ```
-   If you use separate terminals:
+
+   Or use two terminals:
+
    ```powershell
    npm run dev -w server
    npm run dev -w client
    ```
-5. Ensure the backend reports a successful MongoDB Atlas connection. Vite's `/socket.io` proxy is already configured in the refactored project. Both browser tabs should use `http://127.0.0.1:5173`, not a mixture of localhost and 127.0.0.1.
 
-## What was added
+10. Open the Vite URL printed in the terminal (normally `http://127.0.0.1:5173`). Use the same host consistently in every browser profile so cookies and realtime connections remain consistent.
 
-- **Matching:** automatic MongoDB geospatial search for up to four nearby drivers; each must be approved, online, with fresh GPS (90s), location accuracy ≤200m, approved provider, ready ambulance, and no active assignment.
-- **Offers:** persistent `dispatchoffers` with 30-second default expiry. Existing request records enter `SEARCHING` when no driver is available. The background worker checks every 8 seconds and also wakes when SOS is created or a driver goes online.
-- **Accept/decline:** existing Driver API now accepts any valid offer in a broadcast round. The first successful acceptance is recorded atomically via an Atlas transaction; other pending offers are revoked.
-- **Trip status:** Driver advances `ASSIGNED → EN_ROUTE → ARRIVED → TRANSPORTING → COMPLETED`. Reporter receives status events.
-- **Real-time updates:** Socket.IO over the authenticated HttpOnly user session. Polling still works during socket/network interruptions. Driver's actual foreground browser GPS updates the assigned Reporter's map.
-- **Cancellation:** Reporter may cancel only before the request has been assigned; pending offers are revoked and drivers notified.
-- **Timeout:** a request without an assignment becomes `UNFULFILLED` after 15 minutes.
+## Account and role workflow
 
-No new npm packages or database models are needed; both Socket.IO packages and all models already exist in the refactored project. All MongoDB Atlas records remain in the existing database.
+### Reporter
 
-## Verify with two accounts/tabs
+- Self-registers as a reporter.
+- Shares GPS or selects a location manually.
+- Creates an emergency request and follows dispatch, driver location and trip progress.
+- Sees the available fare estimate while drivers are being contacted.
+- After the driver completes the trip, sees the issued invoice and chooses cash or online payment.
 
-1. Log into **Provider**, verify the ambulance `serviceStatus` is `ready` and the Driver's `approval` is `approved` (as previously set in Atlas).
-2. Log into **Driver** on a separate browser/profile. Keep the tab visible, allow accurate location, and click **Go online**. Vehicle must be Ready and GPS fresh; the dashboard shows `Available`.
-3. Log into **Reporter** in another separate browser/profile (separate cookies). Click **SOS**, with an incident map pin within 60 km of the driver's current GPS location.
-4. Wait a few seconds; Reporter should show **Driver notified**; Driver should display an **Incoming emergency request** card (up to the offer expiry).
-5. Click **Accept request** on Driver. Reporter should see **Driver assigned** plus the vehicle code and the driver's **last real GPS position**. Move the driver's device safely to observe location updates. Do not drive while operating the dashboard.
-6. On Driver, test **Start journey → Arrived → Hospital transport → Complete trip**; Reporter should see the status/timeline. Driver returns offline at completion.
+### Provider
 
-**Important:** For an existing SOS more than 15 minutes old, the worker may mark it `UNFULFILLED`. Use a **new** SOS to test. If there are multiple online drivers, up to four can receive it; only one can accept.
+- Self-registers as an ambulance provider.
+- Remains pending until an administrator approves the provider.
+- After approval, registers ambulances and creates driver accounts.
+- Driver accounts remain pending until administrator approval.
+- Manages fleet readiness, drivers, response history and finance records.
 
-## Expected Atlas collections
+### Driver
 
-`emergencies`, `dispatchoffers`, `assignments`, `incidentevents`, `drivers`.
+- Is created by an approved provider and linked to an ambulance.
+- Cannot log in or receive dispatch offers until both driver and provider are approved.
+- Shares foreground browser GPS, goes online, accepts/declines offers, selects a destination hospital and advances trip stages.
+- Sees fare information and confirms cash only after actually receiving it from the reporter.
 
-## Scope and limits
+### Administrator
 
-- Works against the existing **MongoDB Atlas replica set**, since first-acceptance uses transactions.
-- Real-time updates run with **one local backend instance**. Multi-instance deployment needs a shared Socket.IO adapter and distributed dispatch coordination.
-- The distance on the Driver offer is **straight-line approximate distance**, **not** a road ETA. The map shows driver GPS and a **dashed straight-line guide**, not turn-by-turn directions or a calculated arrival time.
-- Real road routing, nearest-hospital selection, mobile background GPS, real emergency-service partnerships, uptime/reliability hardening, and production deployment still remain. This platform must not be represented as an operational public emergency service before those requirements are satisfied. For real emergencies in Bangladesh, call **999**.
-- JS/JSX parsing and relative import checks passed. Full Vite build and live Atlas/Socket.IO integration testing must be performed on your machine; those cannot be guaranteed from this environment.
+- Is created only through the private `seed:admin` script; public registration cannot create admin users.
+- Approves/suspends providers and drivers.
+- Monitors emergency requests and platform activity.
+- Manages platform fare rates and commission.
+- Reviews invoices that could not be automatically priced.
+- Reviews payment transactions and records provider/platform settlement references.
+- All key administrative changes are recorded in the admin audit log.
+
+## Platform fare policy
+
+Starter policies are editable in the Admin → Fare settings area. These defaults are examples only; they are not approved ambulance tariffs.
+
+| Ambulance type | Base fare | Per billable km | Minimum fare |
+|---|---:|---:|---:|
+| Basic | ৳300 | ৳25 | ৳300 |
+| Advanced | ৳500 | ৳40 | ৳500 |
+
+The initial commission is 10% (1000 basis points). Fare values are stored as integer paisa. Each quote snapshots the policy values at the time of quoting, so changing rates does not rewrite accepted quotes or already-issued invoices. Partial kilometres are rounded up.
+
+### Invoice basis and limitations
+
+The MVP issues the final invoice using the accepted platform quote for the selected hospital route. This creates a consistent agreed amount for the MVP and prevents the UI from leaving a completed trip as an estimate. It is **not** a certified meter based on every GPS point actually driven. Waiting time between the driver's `ARRIVED` and `TRANSPORTING` stages is added to the final invoice only when a non-zero platform waiting rate is configured. Tolls, taxes, traffic, detours and additional medical services are not included. Do not represent this quote-based invoice as an actual-distance meter.
+
+If a fare quote was unavailable when the trip completed, the system creates a `NEEDS_REVIEW` invoice. An administrator must enter and issue the final amount before the reporter can pay.
+
+## Payment setup
+
+### Cash
+
+1. Reporter selects cash on the completed-trip invoice.
+2. The invoice becomes `PENDING` with method `CASH`.
+3. Reporter pays the driver directly.
+4. Driver opens Trip history and confirms cash only after receiving it.
+5. The backend marks the invoice and payment `PAID` and creates one provider-ledger entry.
+
+Cash accounting: the provider has collected the gross fare and owes the platform the commission amount. The admin records the commission remittance reference when it is actually received.
+
+### SSLCommerz online checkout
+
+Add the following server-side values to `.env` using your SSLCommerz **sandbox** merchant credentials first:
+
+```env
+SSLCOMMERZ_STORE_ID=your_sandbox_store_id
+SSLCOMMERZ_STORE_PASSWORD=your_sandbox_store_password
+SSLCOMMERZ_IS_LIVE=false
+PUBLIC_API_URL=https://your-public-https-api.example.com
+CLIENT_ORIGIN=https://your-frontend.example.com
+```
+
+- `PUBLIC_API_URL` must be publicly reachable over HTTPS so SSLCommerz can call the success/fail/cancel/IPN endpoints. `localhost` and `127.0.0.1` are not reachable by the payment gateway. Use a properly secured temporary HTTPS tunnel only for controlled testing, or deploy the API to a test environment.
+- `CLIENT_ORIGIN` must be the exact frontend origin.
+- Never place merchant credentials in React/Vite variables or commit them.
+- The backend initializes hosted checkout and validates the gateway transaction against SSLCommerz's validation API before marking an invoice paid.
+- A successful browser redirect alone is not considered payment proof.
+- If a gateway payment succeeds after another method already paid the invoice, the extra transaction is flagged for manual refund review. The application does not automatically issue refunds.
+- Configure sandbox test cards and merchant settings using your SSLCommerz merchant documentation. Switch `SSLCOMMERZ_IS_LIVE=true` only after live merchant approval and a production security review.
+
+### Commission and provider settlement accounting
+
+For every paid invoice:
+
+- `gross` = amount paid by the reporter
+- `platformCommission` = gross × saved commission rate
+- `providerNet` = gross − platform commission
+
+The provider ledger direction depends on collection method:
+
+- **Cash:** `PROVIDER_OWES_PLATFORM` — provider collected the gross amount; commission is due to RapidRescue.
+- **Online:** `PLATFORM_OWES_PROVIDER` — platform gateway collected the gross amount; provider net is payable to the provider.
+
+The Admin settlement action records a reference and marks the ledger row settled. It does not initiate a bank transfer. Actual disbursements/remittances must occur through the organization's bank or payout process and be reconciled outside this MVP.
+
+## Main API areas
+
+- `/api/auth` — register, login, logout, session
+- `/api/emergencies` — reporter SOS, incident history and tracking
+- `/api/drivers` — driver GPS, availability, offers and trip stages
+- `/api/providers` — fleet, drivers, response history and provider finance
+- `/api/admin` — approvals, platform operations, pricing, invoices, settlements and audit
+- `/api/invoices` — reporter invoice retrieval and payment method selection
+- `/api/payments` — cash confirmation and online checkout initiation
+- `/api/payments/sslcommerz` — public gateway callbacks with server-side validation
+
+## Verification
+
+From the project root:
+
+```powershell
+node --test server/src/tests/*.test.js
+npm run build
+```
+
+Then test the multi-role workflow using separate browser profiles:
+
+1. Create a provider account and approve it in Admin.
+2. Provider adds an ambulance and creates a driver account.
+3. Admin approves the driver.
+4. Driver logs in, allows GPS and goes online.
+5. Reporter creates a fresh SOS near the driver's location.
+6. Driver receives and accepts the offer; both sides see the quote.
+7. Driver advances each stage and selects a hospital.
+8. Driver completes the trip; an invoice is generated.
+9. Reporter selects cash or configured SSLCommerz online payment.
+10. For cash, driver confirms receipt; for online, verify the sandbox callback.
+11. Confirm Provider finance and Admin finance/ledger update exactly once.
+
+See `docs/TEST_PLAN.md` for a detailed checklist.
+
+## Known production-hardening work
+
+This is a demonstrable MVP, not a production launch approval. Before a public launch, complete at least:
+
+- Independent security review, penetration testing, rate-limit review and session/CSRF review.
+- Privacy policy, consent, data-retention policy and sensitive location-data access review.
+- Provider and driver identity, licence, vehicle and insurance verification.
+- Written hospital partnerships and a verified receiving-hospital workflow.
+- Real road-routing service SLA, map attribution and usage-limit planning.
+- Mobile background GPS and reliable push notifications; browser GPS requires a foreground tab and permission.
+- Reconciliation and refund workflows, gateway dispute handling, bank settlement integrations and financial audit review.
+- Load testing, backups, observability, incident response, deployment secrets and multi-instance Socket.IO adapter.
+- Regulatory/legal review for emergency transport and payment operations in Bangladesh.
+
+For immediate emergencies, call **999**.

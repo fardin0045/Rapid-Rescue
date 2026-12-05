@@ -5,6 +5,7 @@ import {
   ShieldCheck, Timer, Truck, Wifi, WifiOff,
 } from 'lucide-react';
 import MapProvider from '../../../components/map/Map';
+import FareEstimate from '../../../components/dashboard/FareEstimate';
 import useRoadRoute, { routeSummary } from '../../../hooks/useRoadRoute';
 import HospitalPicker from '../components/HospitalPicker';
 import {
@@ -101,6 +102,7 @@ function CurrentTrip({ activeTrip, driver, gps, busy, onAdvance, onHospitalSaved
             <span className="mt-1 block">{formatTime(position?.recordedAt)}</span>
           </div>
         </Surface>
+        <FareEstimate quote={activeTrip.fareQuote} compact showBreakdown title="Estimated trip fare" emptyText="Fare estimate is not available yet. You can continue the emergency response; contact the provider if a price confirmation is needed."/>
         <HospitalPicker assignmentId={activeTrip._id} current={hospital} busy={busy} onSaved={onHospitalSaved}/>
         <Surface className="!bg-[#FBFAF4]">
           <div className="flex items-start gap-3"><ShieldCheck size={22} className="shrink-0 text-[#9D7D41]"/>
@@ -149,6 +151,7 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
         <div><p className="!mb-1 !text-xs !text-[#85958A]">Location</p><b className="text-[#274A3D]">{offer.emergency?.district || 'Shared on map'}</b></div>
         <div><p className="!mb-1 !text-xs !text-[#85958A]">Straight-line distance</p><b className="text-[#274A3D]">{offer.estimatedDistanceMeters == null ? 'Unavailable' : `${(offer.estimatedDistanceMeters/1000).toFixed(1)} km`}</b></div>
       </div>
+      <div className="mt-4"><FareEstimate quote={offer.fareQuote} compact showBreakdown title="Estimated trip fare" emptyText="Fare estimate is unavailable for this offer. Emergency dispatch is not delayed by pricing."/></div>
       <div className="mt-4 flex flex-wrap gap-2"><button className={primaryButton} disabled={busy || !online || !!activeTrip || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'accept')}><CheckCircle2 size={18}/>Accept request</button>
         <button className={outlineButton} disabled={busy || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'decline')}>Decline</button></div>
     </Surface>)}

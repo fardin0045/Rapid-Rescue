@@ -1,10 +1,11 @@
 import mongoose from 'mongoose';
 import {
-  DispatchOffer, Driver, Emergency, IncidentEvent, User,
+  DispatchOffer, Driver, Emergency, IncidentEvent, User, FareQuote,
 } from '../models/index.js';
 import { config } from '../config/env.js';
 import { check, distance, latLng } from './domain.js';
 import { notifyUser } from '../sockets/realtime.js';
+import { buildFareQuoteSnapshot } from './fareService.js';
 
 const MAX_OFFERS = 4;
 const MAX_WAIT_MS = 15 * 60 * 1000;
@@ -37,7 +38,7 @@ async function nearbyDrivers(incident, now) {
   })
     .limit(80)
     .populate('providerId', 'status')
-    .populate('ambulanceId', 'serviceStatus');
+    .populate('ambulanceId', 'vehicleCode type serviceStatus');
 
   const ids = matches.map(d => d.userId).filter(Boolean);
   const activeUsers = new Set((await User.find({ _id: { $in: ids }, active: true })
@@ -89,7 +90,27 @@ async function findOffers(incident) {
   }
 
   const expiresAt = new Date(now.getTime() + Math.max(15_000, config.offerMs));
+  // Fare calculation is best-effort: dispatch must never be blocked by missing pricing,
+  // hospital data, or an unavailable routing service.
+  const pricedCandidates = await Promise.all(candidates.map(async candidate => {
+    let fareQuote = null;
+    try {
+      fareQuote = await buildFareQuoteSnapshot({
+        emergency: incident,
+        ambulanceType: candidate.driver.ambulanceId?.type,
+        reporterId: incident.reporterId,
+        driverId: candidate.driver._id,
+        providerId: candidate.driver.providerId?._id || candidate.driver.providerId,
+        ambulanceId: candidate.driver.ambulanceId?._id || candidate.driver.ambulanceId,
+      });
+    } catch (error) {
+      console.warn('Fare estimate unavailable for dispatch offer:', error.message);
+    }
+    return { ...candidate, fareQuote };
+  }));
+
   let offers = [];
+  let prepared = [];
   // Atomic state transition means multiple workers cannot open the same round.
   await mongoose.connection.transaction(async session => {
     const changed = await Emergency.findOneAndUpdate({
@@ -99,16 +120,61 @@ async function findOffers(incident) {
       $inc: { revision: 1 },
     }, { session, new: true });
     check(changed, 409, 'Incident is already being offered');
-    offers = await DispatchOffer.create(candidates.map(({ driver, meters }, rank) => ({
-      emergencyId: incident._id, driverId: driver._id, rank: rank + 1,
-      estimatedDistanceMeters: meters, etaSource: 'straight_line',
-      offeredAt: now, expiresAt, status: 'PENDING',
-    })), { session });
+
+    prepared = pricedCandidates.map(({ driver, meters, fareQuote }, rank) => {
+      const offerId = new mongoose.Types.ObjectId();
+      const fareQuoteId = fareQuote ? new mongoose.Types.ObjectId() : null;
+      return {
+        offer: {
+          _id: offerId,
+          emergencyId: incident._id,
+          driverId: driver._id,
+          rank: rank + 1,
+          estimatedDistanceMeters: meters,
+          etaSource: 'straight_line',
+          offeredAt: now,
+          expiresAt,
+          status: 'PENDING',
+        },
+        quote: fareQuote ? {
+          ...fareQuote,
+          _id: fareQuoteId,
+          dispatchOfferId: offerId,
+          quoteStatus: 'OFFERED',
+          expiresAt,
+        } : null,
+      };
+    });
+
+    offers = await DispatchOffer.create(prepared.map(item => item.offer), { session });
     await IncidentEvent.create([{
       emergencyId: incident._id, eventType: 'OFFERED',
-      metadata: { notifiedDriverCount: offers.length },
+      metadata: { notifiedDriverCount: offers.length, fareQuoteCount: prepared.filter(item => item.quote).length },
     }], { session });
   });
+
+  // Persist optional fare quotes after the dispatch transaction. If pricing storage
+  // fails, the emergency offers remain valid and dispatch continues without a quote.
+  const quoteDocs = prepared.map(item => item.quote).filter(Boolean);
+  if (quoteDocs.length) {
+    try {
+      await FareQuote.create(quoteDocs);
+      await DispatchOffer.bulkWrite(quoteDocs.map(quote => ({
+        updateOne: {
+          filter: { _id: quote.dispatchOfferId },
+          update: { $set: { fareQuoteId: quote._id } },
+        },
+      })));
+    } catch (error) {
+      console.warn('Fare quotes could not be saved; dispatch offers remain active:', error.message);
+      const affectedOfferIds = quoteDocs.map(quote => quote.dispatchOfferId);
+      await DispatchOffer.updateMany(
+        { _id: { $in: affectedOfferIds } },
+        { $unset: { fareQuoteId: 1 } },
+      ).catch(() => {});
+      await FareQuote.deleteMany({ dispatchOfferId: { $in: affectedOfferIds } }).catch(() => {});
+    }
+  }
 
   notifyUser(incident.reporterId, 'incident:changed', { incidentId: String(incident._id) });
   offers.forEach((offer, i) => notifyUser(candidates[i].driver.userId,
@@ -120,9 +186,13 @@ async function expireOffers() {
   const expired = await DispatchOffer.find({ status: 'PENDING', expiresAt: { $lte: now } })
     .select('_id driverId').lean();
   if (!expired.length) return;
+  const expiredIds = expired.map(o => o._id);
   await DispatchOffer.updateMany({
-    _id: { $in: expired.map(o => o._id) }, status: 'PENDING',
+    _id: { $in: expiredIds }, status: 'PENDING',
   }, { $set: { status: 'EXPIRED', respondedAt: now } });
+  await FareQuote.updateMany({
+    dispatchOfferId: { $in: expiredIds }, quoteStatus: 'OFFERED',
+  }, { $set: { quoteStatus: 'EXPIRED' } });
   const driverIds = [...new Set(expired.map(o => String(o.driverId)))];
   const drivers = await Driver.find({ _id: { $in: driverIds } }).select('userId').lean();
   drivers.forEach(d => notifyUser(d.userId, 'dispatch:changed'));

@@ -13,7 +13,8 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
-    "start": "npm start -w server"
+    "start": "npm start -w server",
+    "test": "node --test server/src/tests/*.test.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

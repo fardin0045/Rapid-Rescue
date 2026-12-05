@@ -11,6 +11,7 @@ import {
   addMyDriver,
   assignDriverAmbulance,
   getProviderAssignments,
+  getMyFinance,
 } from '../controllers/providerController.js';
 
 const router = Router();
@@ -25,4 +26,5 @@ router.get('/me/drivers', getMyDrivers);
 router.post('/me/drivers', addMyDriver);
 router.patch('/me/drivers/:driverId/ambulance', assignDriverAmbulance);
 router.get('/me/assignments', getProviderAssignments);
+router.get('/me/finance', getMyFinance);
 export default router;

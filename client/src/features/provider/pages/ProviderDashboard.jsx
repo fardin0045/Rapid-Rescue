@@ -9,12 +9,14 @@ import DriverManager from '../components/DriverManager';
 import ProviderOverview from '../components/ProviderOverview';
 import ProviderTrips from '../components/ProviderTrips';
 import ProviderSettings from '../components/ProviderSettings';
+import ProviderFinance from '../components/ProviderFinance';
 
 const pages = {
   overview: ['Your fleet at a glance', 'See how many ambulances and drivers are ready to respond.'],
   ambulances: ['Manage ambulances', 'Register vehicles and keep their readiness up to date.'],
   drivers: ['Manage drivers', 'Register new drivers and assign them to ambulances.'],
   dispatches: ['Response history', 'Review your fleet’s emergency responses.'],
+  finance: ['Financial overview', 'Review paid invoices, provider earnings and settlement balances.'],
   profile: ['Service profile', 'Keep your organization contact details up to date.'],
 };
 export default function ProviderDashboard({ user, onLogout }) {
@@ -52,12 +54,13 @@ export default function ProviderDashboard({ user, onLogout }) {
       <div className="flex items-center gap-3 rounded-2xl border border-[#D7EBDB] bg-[#EDF8EF] p-3.5 sm:p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-[#0B7B5B]"><ShieldCheck size={21}/></span>
         <div className="min-w-0"><b className="block truncate text-sm text-[#194E3F]">{provider.name}</b>
-          <p className="!mb-0 !text-xs !text-[#658575]">Approved service · Manage vehicles, drivers and responses</p></div>
+          <p className="!mb-0 !text-xs !text-[#658575]">Approved service · Manage vehicles, drivers, responses and finances</p></div>
       </div>
       {tab === 'overview' && <ProviderOverview/>}
       {tab === 'ambulances' && <AmbulanceManager/>}
       {tab === 'drivers' && <DriverManager/>}
       {tab === 'dispatches' && <ProviderTrips/>}
+      {tab === 'finance' && <ProviderFinance/>}
       {tab === 'profile' && <ProviderSettings provider={provider} onSaved={setProvider}/>}
     </div>}
   </WorkspaceShell>;

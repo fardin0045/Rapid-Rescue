@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { createServer } from 'node:http';
 import { startRealtime } from './sockets/realtime.js';
 import { startDispatchWorker, stopDispatchWorker } from './services/dispatchService.js';
+import { expireStaleOnlinePayments } from './services/paymentService.js';
 
 import { createApp } from './app.js';
 import { config } from './config/env.js';
@@ -54,7 +55,11 @@ async function startServer() {
     });
 
     startDispatchWorker();
-    server.on('close', stopDispatchWorker);
+    const paymentMaintenance = setInterval(() => {
+      void expireStaleOnlinePayments().catch(error => console.warn('Payment maintenance:', error.message));
+    }, 60_000);
+    paymentMaintenance.unref?.();
+    server.on('close', () => { stopDispatchWorker(); clearInterval(paymentMaintenance); });
 
     server.on('error', (error) => {
       console.error('HTTP server error:', error.message);

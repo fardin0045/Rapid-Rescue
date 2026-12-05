@@ -84,7 +84,7 @@ export default function DriverPage({ user, onLogout }) {
         activeTrip={activeTrip} offers={offers} onToggle={changeAvailability}
         onRespond={offerDecision} onAdvance={advance}
         onHospitalSaved={() => { refresh(true); window.dispatchEvent(new Event('rr:route-change')); }}/>} 
-      {tab === 'history' && <DriverHistory assignments={assignments}/>} 
+      {tab === 'history' && <DriverHistory assignments={assignments} onRefresh={() => refresh(true)}/>} 
       {tab === 'profile' && <DriverProfile driver={driver} user={user} gps={gps}/>} 
     </>}
   </WorkspaceShell>;

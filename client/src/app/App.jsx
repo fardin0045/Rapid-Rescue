@@ -10,6 +10,7 @@ import Reporter from '../features/reporter/pages/Reporter';
 import Incident from '../features/reporter/pages/Incident';
 import HistoryPage from '../features/reporter/pages/History';
 import DriverPage from '../features/driver/pages/Driver';
+import PaymentResult from '../features/payments/pages/PaymentResult';
 import ProtectedPage from './ProtectedRoute';
 
 const roles = ['reporter', 'driver', 'provider', 'admin'];
@@ -69,6 +70,7 @@ export default function App() {
 
         <Route path="/about" element={<AboutPage />} />
         <Route path="/demo" element={<Navigate to="/about" replace />} />
+        <Route path="/payment/result" element={<PaymentResult />} />
 
         <Route
           path="/login"

@@ -7,6 +7,8 @@ export const Assignment = model(
     driverId: ref('Driver'),
     ambulanceId: ref('Ambulance'),
     providerId: ref('Provider'),
+    fareQuoteId: ref('FareQuote', false),
+    invoiceId: ref('Invoice', false),
     active: {
       type: Boolean,
       default: true,

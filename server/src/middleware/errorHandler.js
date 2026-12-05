@@ -6,7 +6,11 @@ export function notFound(req, res) {
 
 export function errorHandler(error, req, res, next) {
   if (error instanceof z.ZodError) {
-    return res.status(400).json({ error: error.issues[0]?.message || 'Invalid information submitted' });
+    return res
+      .status(400)
+      .json({
+        error: error.issues[0]?.message || 'Invalid information submitted',
+      });
   }
   if (error.code === 11000) {
     return res.status(409).json({ error: 'This record already exists' });

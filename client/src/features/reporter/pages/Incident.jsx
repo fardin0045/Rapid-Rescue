@@ -5,6 +5,8 @@ import { api, useRemote, time, date, short, labels } from '../../../lib';
 import { Form, Field, Loading } from '../../../components/ui';
 import { WorkTitle, Surface, SurfaceHeader, StatePill, Feedback, outlineButton } from '../../../components/dashboard/Primitives';
 import LiveTracking from '../components/LiveTracking';
+import FareEstimate from '../../../components/dashboard/FareEstimate';
+import InvoicePaymentCard from '../../payments/components/InvoicePaymentCard';
 
 export default function Incident({ incidentId }) {
   const params = useParams();
@@ -36,6 +38,11 @@ export default function Incident({ incidentId }) {
           <div className="rounded-2xl border border-[#E5EBE3] bg-white p-3.5"><p className="!mb-1 text-[11px] font-bold tracking-wide text-[#6B8173]">DRIVER</p><b className="block truncate text-sm text-[#205244]">{incident.driver?.name || 'Not assigned yet'}</b></div>
           <div className="col-span-2 rounded-2xl border border-[#E5EBE3] bg-white p-3.5 sm:col-span-1"><p className="!mb-1 text-[11px] font-bold tracking-wide text-[#6B8173]">REQUEST STATUS</p><b className="block text-sm text-[#205244]">{status}</b></div>
         </div>
+        {state === 'COMPLETED'
+          ? incident.invoice
+            ? <InvoicePaymentCard invoice={incident.invoice} onUpdated={reload}/>
+            : <Surface className="!border-[#F0E2C5] !bg-[#FFFAED]"><h2 className="!mb-1 !text-base !font-extrabold !text-[#775E31]">Final invoice is being prepared</h2><p className="!mb-0 !text-sm !text-[#826D48]">Your trip is complete. The final fare needs administrator review before payment can be requested.</p></Surface>
+          : <FareEstimate quote={incident.fareQuote} range={incident.fareEstimateRange} showBreakdown title="Your estimated ambulance cost" emptyText="Your estimate will appear when nearby eligible ambulances are contacted. Emergency dispatch is never delayed by pricing."/>}
         <LiveTracking incident={incident} incidentId={id} driver={incident.driver} provider={incident.provider} vehicle={incident.vehicle}/>
       </div>
       <aside className="min-w-0 space-y-4">

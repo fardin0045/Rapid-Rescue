@@ -1,0 +1,45 @@
+import { model, ref, enumeration, Schema } from './shared.js';
+
+const lineItem = new Schema({
+  code: { type: String, required: true },
+  description: { type: String, required: true },
+  quantity: { type: Number, default: 1, min: 0 },
+  unitAmountPaisa: { type: Number, required: true, min: 0 },
+  totalAmountPaisa: { type: Number, required: true, min: 0 },
+}, { _id: false });
+
+export const Invoice = model('Invoice', {
+  invoiceNumber: { type: String, required: true, unique: true },
+  emergencyId: ref('Emergency'),
+  assignmentId: { ...ref('Assignment'), unique: true },
+  fareQuoteId: ref('FareQuote', false),
+  reporterId: ref('User'),
+  driverId: ref('Driver'),
+  providerId: ref('Provider'),
+  ambulanceId: ref('Ambulance'),
+  ambulanceType: enumeration('basic advanced', 'basic'),
+  currency: enumeration('BDT', 'BDT'),
+  invoiceStatus: enumeration('ISSUED NEEDS_REVIEW VOID', 'ISSUED'),
+  paymentStatus: enumeration('NOT_READY UNPAID PENDING PAID FAILED REFUNDED', 'UNPAID'),
+  paymentMethod: { type: String, enum: ['CASH', 'SSLCOMMERZ', null], default: null },
+  fareBasis: enumeration('ACCEPTED_QUOTE ADMIN_REVIEW', 'ACCEPTED_QUOTE'),
+  destinationName: { type: String, default: '' },
+  distanceMeters: { type: Number, min: 0 },
+  waitingMinutes: { type: Number, min: 0, default: 0 },
+  waitingChargePaisa: { type: Number, min: 0, default: 0 },
+  distanceSource: { type: String, enum: ['road_route', 'straight_line', 'admin_review', null], default: null },
+  lineItems: { type: [lineItem], default: [] },
+  subtotalPaisa: { type: Number, min: 0, default: null },
+  finalTotalPaisa: { type: Number, min: 0, default: null },
+  commissionRateBps: { type: Number, min: 0, max: 10000, default: 1000 },
+  platformCommissionPaisa: { type: Number, min: 0, default: null },
+  providerNetPaisa: { type: Number, min: 0, default: null },
+  issuedAt: Date,
+  paidAt: Date,
+  lastPaymentId: ref('Payment', false),
+  adminNote: { type: String, default: '', maxlength: 500 },
+}, [
+  [{ reporterId: 1, createdAt: -1 }, {}],
+  [{ providerId: 1, createdAt: -1 }, {}],
+  [{ paymentStatus: 1, createdAt: -1 }, {}],
+]);

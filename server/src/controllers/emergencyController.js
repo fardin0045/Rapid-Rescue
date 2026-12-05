@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { User, Emergency, IncidentEvent, DispatchOffer, Driver } from '../models/index.js';
+import { User, Emergency, IncidentEvent, DispatchOffer, Driver, FareQuote } from '../models/index.js';
 import { check, pointOf, terminal } from '../services/domain.js';
 import { emergencySchema, detailsSchema, cancellationSchema } from '../validation/emergencySchemas.js';
 import { incidentSnapshot } from '../services/incidentSnapshot.js';
@@ -262,10 +262,14 @@ export async function cancelEmergency(req, res, next) {
             incidentId = incident._id;
 
             const pending = await DispatchOffer.find({ emergencyId: incidentId, status: 'PENDING' })
-              .select('driverId').session(session);
+              .select('_id driverId').session(session);
             revokedDriverIds = pending.map(o => o.driverId);
+            const pendingOfferIds = pending.map(o => o._id);
             await DispatchOffer.updateMany({ emergencyId: incidentId, status: 'PENDING' },
               { $set: { status: 'REVOKED' } }, { session });
+            if (pendingOfferIds.length) await FareQuote.updateMany({
+              dispatchOfferId: { $in: pendingOfferIds }, quoteStatus: 'OFFERED',
+            }, { $set: { quoteStatus: 'REVOKED' } }, { session });
 
             await IncidentEvent.create(
               [

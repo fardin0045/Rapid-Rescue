@@ -5,6 +5,7 @@ export const DispatchOffer = model(
   {
     emergencyId: ref('Emergency'),
     driverId: ref('Driver'),
+    fareQuoteId: ref('FareQuote', false),
     rank: Number,
     estimatedDistanceMeters: Number,
     estimatedDurationSeconds: Number,

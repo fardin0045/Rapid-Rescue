@@ -10,6 +10,12 @@ export { IncidentEvent } from './IncidentEvent.js';
 export { LocationSample } from './LocationSample.js';
 export { Hospital } from './Hospital.js';
 export { TrackingSession } from './TrackingSession.js';
+export { PlatformFarePolicy } from './PlatformFarePolicy.js';
+export { FareQuote } from './FareQuote.js';
+export { Invoice } from './Invoice.js';
+export { Payment } from './Payment.js';
+export { ProviderLedger } from './ProviderLedger.js';
+export { AdminAuditLog } from './AdminAuditLog.js';
 
 import mongoose from 'mongoose';
 

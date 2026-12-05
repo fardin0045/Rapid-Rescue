@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity, Ambulance, ArrowLeft, Building2, ClipboardList, History,
-  LayoutDashboard, LogOut, Menu, PhoneCall, ShieldCheck, Users, X,
+  LayoutDashboard, LogOut, Menu, PhoneCall, ShieldCheck, Users, X, Wallet,
+  FileText, CreditCard,
 } from 'lucide-react';
 import Brand from './Brand';
 import { api } from '../../services/api';
@@ -18,12 +19,23 @@ const navigation = {
     { tab: 'ambulances', label: 'Ambulances', Icon: Ambulance },
     { tab: 'drivers', label: 'Drivers', Icon: Users },
     { tab: 'dispatches', label: 'Response history', Icon: ClipboardList },
+    { tab: 'finance', label: 'Finances', Icon: Wallet },
     { tab: 'profile', label: 'Service profile', Icon: Building2 },
   ],
   driver: [
     { tab: 'console', label: 'My dashboard', Icon: LayoutDashboard },
     { tab: 'history', label: 'Trip history', Icon: History },
     { tab: 'profile', label: 'My profile', Icon: Users },
+  ],
+  admin: [
+    { tab: 'overview', label: 'Overview', Icon: LayoutDashboard },
+    { tab: 'providers', label: 'Providers', Icon: Building2 },
+    { tab: 'drivers', label: 'Drivers', Icon: Users },
+    { tab: 'fleet', label: 'Ambulances', Icon: Ambulance },
+    { tab: 'requests', label: 'Emergency requests', Icon: Activity },
+    { tab: 'finance', label: 'Finance & payments', Icon: CreditCard },
+    { tab: 'pricing', label: 'Fare settings', Icon: Wallet },
+    { tab: 'audit', label: 'Admin activity', Icon: FileText },
   ],
 };
 
@@ -33,7 +45,7 @@ export default function WorkspaceShell({ role, user, activeTab, onLogout, childr
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const tabs = navigation[role] || [];
-  const roleLabel = { reporter: 'Emergency help', provider: 'Ambulance provider', driver: 'Driver' }[role] || 'Workspace';
+  const roleLabel = { reporter: 'Emergency help', provider: 'Ambulance provider', driver: 'Driver', admin: 'Administration' }[role] || 'Workspace';
   const routeFor = tab => role === 'reporter'
     ? (tab === 'history' ? '/reporter/history' : '/reporter')
     : `/${role}${tab === tabs[0]?.tab ? '' : `?tab=${tab}`}`;
@@ -79,6 +91,7 @@ export default function WorkspaceShell({ role, user, activeTab, onLogout, childr
         <div className="mb-2 flex items-center gap-2 text-[#A2844A]"><ShieldCheck size={17}/><span className="tiny-label">IMPORTANT</span></div>
         <p className="!mb-0 !leading-relaxed">{role === 'reporter'
           ? 'Service availability is limited. For an immediate real emergency, call 999.'
+          : role === 'admin' ? 'Review access, operations, fare policies and financial records. All administrative changes are audited.'
           : 'Only approved teams and ready vehicles can respond. Always check locations and safety.'}</p>
       </div>
       <div className="user-block">

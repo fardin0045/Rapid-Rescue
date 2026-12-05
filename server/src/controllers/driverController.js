@@ -1,10 +1,12 @@
 import mongoose from 'mongoose';
 import {
-  Driver, Assignment, DispatchOffer, Emergency, IncidentEvent,
+  Driver, Assignment, DispatchOffer, Emergency, IncidentEvent, FareQuote,
 } from '../models/index.js';
 import { check, pointOf, nextState } from '../services/domain.js';
 import { queueDispatch } from '../services/dispatchService.js';
 import { notifyUser } from '../sockets/realtime.js';
+import { customerFareQuote } from '../services/fareService.js';
+import { createInvoiceForCompletedAssignment, invoiceView } from '../services/invoiceService.js';
 import {
   driverGpsSchema, driverAvailabilitySchema, tripStatusSchema,
 } from '../validation/driverSchemas.js';
@@ -79,6 +81,8 @@ function assignmentView(a) {
     transportingAt: a.transportingAt, completedAt: a.completedAt,
     ambulance: a.ambulanceId ? { vehicleCode: a.ambulanceId.vehicleCode } : null,
     hospital: a.destinationHospital || null,
+    fareQuote: customerFareQuote(a.fareQuoteId),
+    invoice: invoiceView(a.invoiceId),
     emergency: a.emergencyId ? {
       _id: a.emergencyId._id,
       district: a.emergencyId.district || '',
@@ -158,8 +162,14 @@ export async function updateMyAvailability(req, res, next) {
     const driver = await driverFor(req.user._id);
     if (input.availability === 'available') queueDispatch();
     else {
+      const pendingOffers = await DispatchOffer.find({ driverId: driver._id, status: 'PENDING' })
+        .select('_id').lean();
+      const pendingOfferIds = pendingOffers.map(offer => offer._id);
       await DispatchOffer.updateMany({ driverId: driver._id, status: 'PENDING' },
         { $set: { status: 'REVOKED', respondedAt: new Date() } });
+      if (pendingOfferIds.length) await FareQuote.updateMany({
+        dispatchOfferId: { $in: pendingOfferIds }, quoteStatus: 'OFFERED',
+      }, { $set: { quoteStatus: 'REVOKED' } });
       queueDispatch();
     }
     notifyUser(driver.userId, 'dispatch:changed');
@@ -174,6 +184,8 @@ export async function getMyAssignments(req, res, next) {
     const assignments = await Assignment.find({ driverId: driver._id })
       .sort({ createdAt: -1 }).limit(100)
       .populate('ambulanceId', 'vehicleCode')
+      .populate('fareQuoteId')
+      .populate('invoiceId')
       .populate('emergencyId', 'incidentType district state incidentLocation')
       .lean();
     res.json(assignments.map(assignmentView));
@@ -188,10 +200,12 @@ export async function getMyOffers(req, res, next) {
       status: 'PENDING', expiresAt: { $gt: new Date() } })
       .sort({ offeredAt: -1 }).limit(10)
       .populate('emergencyId', 'district incidentType state incidentLocation')
+      .populate('fareQuoteId')
       .lean();
     res.json(offers.map(o => ({
       _id: o._id, offeredAt: o.offeredAt, expiresAt: o.expiresAt,
       estimatedDistanceMeters: o.estimatedDistanceMeters ?? null,
+      fareQuote: customerFareQuote(o.fareQuoteId),
       emergency: o.emergencyId ? {
         _id: o.emergencyId._id, district: o.emergencyId.district || '',
         incidentType: o.emergencyId.incidentType, state: o.emergencyId.state,
@@ -226,6 +240,11 @@ export async function respondToOffer(req, res, next) {
         offer.status = 'DECLINED';
         offer.respondedAt = now;
         await offer.save({ session });
+        if (offer.fareQuoteId) await FareQuote.updateOne(
+          { _id: offer.fareQuoteId, quoteStatus: 'OFFERED' },
+          { $set: { quoteStatus: 'DECLINED' } },
+          { session },
+        );
         return;
       }
       check(driver.availability === 'available' && isFresh(driver) &&
@@ -246,9 +265,15 @@ export async function respondToOffer(req, res, next) {
       const [assignment] = await Assignment.create([{
         emergencyId: emergency._id, driverId: driver._id,
         ambulanceId: driver.ambulanceId._id, providerId: driver.providerId._id,
+        fareQuoteId: offer.fareQuoteId || undefined,
         status: 'ASSIGNED', active: true, acceptedAt: now,
       }], { session });
       assignmentId = assignment._id;
+      if (offer.fareQuoteId) await FareQuote.updateOne(
+        { _id: offer.fareQuoteId, quoteStatus: 'OFFERED' },
+        { $set: { quoteStatus: 'ACCEPTED', assignmentId: assignment._id } },
+        { session },
+      );
       const claimed = await Driver.findOneAndUpdate({
         _id: driver._id, availability: 'available', activeAssignmentId: null,
       }, { $set: { availability: 'busy', activeAssignmentId: assignment._id } },
@@ -263,9 +288,15 @@ export async function respondToOffer(req, res, next) {
         emergencyId: emergency._id, _id: { $ne: offer._id }, status: 'PENDING',
       }).select('driverId').session(session);
       otherDriverIds = pendingOthers.map(item => item.driverId);
+      const revokedOffers = await DispatchOffer.find({ emergencyId: emergency._id,
+        _id: { $ne: offer._id }, status: 'PENDING' }).select('_id').session(session);
+      const revokedOfferIds = revokedOffers.map(item => item._id);
       await DispatchOffer.updateMany({ emergencyId: emergency._id,
         _id: { $ne: offer._id }, status: 'PENDING' },
       { $set: { status: 'REVOKED', respondedAt: now } }, { session });
+      if (revokedOfferIds.length) await FareQuote.updateMany({
+        dispatchOfferId: { $in: revokedOfferIds }, quoteStatus: 'OFFERED',
+      }, { $set: { quoteStatus: 'REVOKED' } }, { session });
       await IncidentEvent.create([{
         emergencyId: emergency._id, actorId: req.user._id,
         eventType: 'ASSIGNED', metadata: { driverId: driver._id.toString() },
@@ -286,6 +317,7 @@ export async function advanceAssignment(req, res, next) {
   try {
     check(mongoose.isValidObjectId(req.params.assignmentId), 400, 'Invalid assignment ID');
     const { status } = tripStatusSchema.parse(req.body);
+    let generatedInvoiceId = null;
     await mongoose.connection.transaction(async (session) => {
       const driver = await driverFor(req.user._id, session);
       approved(driver);
@@ -312,6 +344,17 @@ export async function advanceAssignment(req, res, next) {
         assignment.active = false;
       }
       await assignment.save({ session });
+      if (status === 'COMPLETED') {
+        const invoice = await createInvoiceForCompletedAssignment(assignment, session);
+        assignment.invoiceId = invoice._id;
+        await assignment.save({ session });
+        generatedInvoiceId = invoice._id;
+        await IncidentEvent.create([{
+          emergencyId: assignment.emergencyId, actorId: req.user._id,
+          eventType: invoice.invoiceStatus === 'ISSUED' ? 'INVOICE_ISSUED' : 'INVOICE_REVIEW_REQUIRED',
+          metadata: { invoiceId: String(invoice._id), invoiceNumber: invoice.invoiceNumber },
+        }], { session });
+      }
       const incident = await Emergency.findOneAndUpdate({
         _id: assignment.emergencyId, state: previousStatus,
       }, { $set: { state: status }, $inc: { revision: 1 } },
@@ -334,6 +377,6 @@ export async function advanceAssignment(req, res, next) {
     }
     notifyUser(req.user._id, 'dispatch:changed');
     queueDispatch();
-    res.json({ ok: true, status });
+    res.json({ ok: true, status, invoiceId: generatedInvoiceId });
   } catch (error) { next(error); }
 }
