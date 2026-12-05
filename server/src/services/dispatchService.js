@@ -102,6 +102,11 @@ async function findOffers(incident) {
         driverId: candidate.driver._id,
         providerId: candidate.driver.providerId?._id || candidate.driver.providerId,
         ambulanceId: candidate.driver.ambulanceId?._id || candidate.driver.ambulanceId,
+        destination: incident.preferredHospital ? {
+          ...incident.preferredHospital,
+          destinationType: 'SELECTED_HOSPITAL',
+          hospitalId: incident.preferredHospitalId,
+        } : null,
       });
     } catch (error) {
       console.warn('Fare estimate unavailable for dispatch offer:', error.message);

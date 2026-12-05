@@ -1,6 +1,7 @@
 import { Assignment, Driver, Emergency, Hospital } from '../models/index.js';
 import { check, latLng, distance } from './domain.js';
 import { roadRoute, validLocation } from './roadRouting.js';
+import { journeyPhase } from './hospitalPreference.js';
 
 const LOCATION_FRESH_MS = 90_000;
 
@@ -14,8 +15,8 @@ export async function tripRoute(assignment, emergency = null) {
   const fresh = lastGps > 0 && Date.now() - lastGps <= LOCATION_FRESH_MS &&
     driver?.location?.coordinates?.length === 2;
   const from = fresh ? latLng(driver.location) : null;
-  const goingToHospital = assignment.status === 'TRANSPORTING' ||
-    (assignment.status === 'ARRIVED' && Boolean(assignment.destinationHospital));
+  // Even if the Reporter preselects a hospital, the first journey is to the patient.
+  const goingToHospital = journeyPhase(assignment.status) === 'to_hospital';
   const hospital = assignment.destinationHospital || null;
   const to = goingToHospital && validLocation(hospital)
     ? { lat: hospital.lat, lng: hospital.lng }

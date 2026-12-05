@@ -199,7 +199,7 @@ export async function getMyOffers(req, res, next) {
     const offers = await DispatchOffer.find({ driverId: driver._id,
       status: 'PENDING', expiresAt: { $gt: new Date() } })
       .sort({ offeredAt: -1 }).limit(10)
-      .populate('emergencyId', 'district incidentType state incidentLocation')
+      .populate('emergencyId', 'district incidentType state incidentLocation preferredHospital')
       .populate('fareQuoteId')
       .lean();
     res.json(offers.map(o => ({
@@ -209,6 +209,7 @@ export async function getMyOffers(req, res, next) {
       emergency: o.emergencyId ? {
         _id: o.emergencyId._id, district: o.emergencyId.district || '',
         incidentType: o.emergencyId.incidentType, state: o.emergencyId.state,
+        preferredHospital: o.emergencyId.preferredHospital || null,
         location: o.emergencyId.incidentLocation?.coordinates ? {
           lng: o.emergencyId.incidentLocation.coordinates[0],
           lat: o.emergencyId.incidentLocation.coordinates[1],
@@ -266,6 +267,8 @@ export async function respondToOffer(req, res, next) {
         emergencyId: emergency._id, driverId: driver._id,
         ambulanceId: driver.ambulanceId._id, providerId: driver.providerId._id,
         fareQuoteId: offer.fareQuoteId || undefined,
+        selectedHospitalId: emergency.preferredHospitalId || undefined,
+        destinationHospital: emergency.preferredHospital || undefined,
         status: 'ASSIGNED', active: true, acceptedAt: now,
       }], { session });
       assignmentId = assignment._id;

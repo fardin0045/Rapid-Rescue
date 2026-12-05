@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity, AlertCircle, Ambulance, ArrowRight, CheckCircle2, Clock3,
+  Activity, AlertCircle, Ambulance, ArrowRight, Banknote, CheckCircle2, Clock3,
   Crosshair, Gauge, MapPin, Navigation, Radio, RefreshCw, Route,
   ShieldCheck, Timer, Truck, Wifi, WifiOff,
 } from 'lucide-react';
 import MapProvider from '../../../components/map/Map';
-import FareEstimate from '../../../components/dashboard/FareEstimate';
+import FareEstimate, { formatPaisa } from '../../../components/dashboard/FareEstimate';
 import useRoadRoute, { routeSummary } from '../../../hooks/useRoadRoute';
 import HospitalPicker from '../components/HospitalPicker';
 import TripPaymentDialog from '../components/TripPaymentDialog';
@@ -36,7 +36,7 @@ function CurrentTrip({ activeTrip, driver, gps, busy, onAdvance, onHospitalSaved
   const patient = asLocation(activeTrip.emergency?.location);
   const hospital = activeTrip.hospital;
   const hospitalLocation = asLocation(hospital);
-  const toHospital = activeTrip.status === 'TRANSPORTING' || (activeTrip.status === 'ARRIVED' && Boolean(hospitalLocation));
+  const toHospital = activeTrip.status === 'TRANSPORTING';
   const destination = toHospital && hospitalLocation ? hospitalLocation : patient;
   const next = nextStep[activeTrip.status];
   const canAdvance = Boolean(next) && (next[0] !== 'TRANSPORTING' || Boolean(hospitalLocation));
@@ -68,8 +68,11 @@ function CurrentTrip({ activeTrip, driver, gps, busy, onAdvance, onHospitalSaved
           <SurfaceHeader icon={Navigation} title={toHospital ? 'Route to hospital' : 'Route to patient'}
             subtitle={toHospital ? hospital?.name || 'Selected hospital' : 'Live ambulance location and driving route.'}
             action={<button type="button" className={outlineButton} onClick={refreshRoute} disabled={routeLoading} aria-label="Refresh route"><RefreshCw size={16}/>Refresh</button>}/>
-          {patient ? <MapProvider center={patient} driver={position} route={route} destination={toHospital ? journey?.destination || hospitalLocation : null} navigation/>
+          {patient ? <MapProvider center={patient} driver={position} route={route} destination={toHospital ? journey?.destination || hospitalLocation : hospitalLocation} navigation/>
           : <BlankState icon={MapPin} title="Patient location unavailable" text="Waiting for the location sent with the emergency request."/>}
+          {hospitalLocation && !toHospital && <p className="!mb-0 !mt-3 rounded-xl border border-[#DAEBDD] bg-[#F2F9F3] p-3 text-xs leading-5 text-[#426553]">
+            <b>Two-stage route:</b> First reach the patient (green route). After pickup and <b>Start hospital transport</b>, navigation switches to <b>{hospital.name}</b>.
+          </p>}
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-[#DDEAE2] bg-[#F5FAF6] p-4"><p className="!mb-1 flex items-center gap-2 !text-xs !text-[#6F8577]"><Route size={16}/>Road distance</p><b className="text-xl text-[#194639]">{distance}</b></div>
             <div className="rounded-xl border border-[#DDEAE2] bg-[#F5FAF6] p-4"><p className="!mb-1 flex items-center gap-2 !text-xs !text-[#6F8577]"><Clock3 size={16}/>Travel time</p><b className="text-xl text-[#194639]">{duration}</b></div>
@@ -114,7 +117,7 @@ function CurrentTrip({ activeTrip, driver, gps, busy, onAdvance, onHospitalSaved
   </div>;
 }
 
-export default function DriverConsole({ driver, gps, busy, activeTrip, offers = [], onToggle, onRespond, onAdvance, onHospitalSaved, recentUnpaidTrip, onPaymentUpdated }) {
+export default function DriverConsole({ driver, gps, busy, activeTrip, offers = [], onToggle, onRespond, onAdvance, onHospitalSaved, recentCompletedTrip, onPaymentUpdated }) {
   const [now, setNow] = useState(Date.now());
   const [paymentTrip, setPaymentTrip] = useState(null);
   const [paymentStage, setPaymentStage] = useState('complete');
@@ -127,22 +130,6 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
   const canGoOnline = blocked.length === 0 && driver.readiness?.noActiveTrip;
 
   return <div className="space-y-5">
-    <Surface className="!p-4 sm:!p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#E3F4EB] text-[#087967]"><Ambulance size={25}/></span>
-          <div><p className="!mb-1 text-[11px] font-bold tracking-wide text-[#798C7F]">YOUR AMBULANCE</p>
-            <h2 className="!mb-0 !text-lg !font-extrabold !text-[#234A3E]">{driver.ambulance?.vehicleCode || 'No vehicle assigned'}</h2>
-            <p className="!mb-0 !text-xs !text-[#7A8E82]">{driver.provider?.name || 'Ambulance provider'}</p></div></div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right"><StatePill value={driver.availability}/>
-            <p className="!mb-0 !mt-1 !text-[11px] !text-[#87978C]">GPS: {formatTime(driver.location?.recordedAt)}</p></div>
-          <button type="button" className={online ? outlineButton : primaryButton} disabled={busy || driver.availability === 'busy' || (!online && !canGoOnline)} onClick={onToggle}>
-            {online ? <WifiOff size={17}/> : <Wifi size={17}/>}
-            {busy ? 'Updating…' : driver.availability === 'busy' ? 'Trip in progress' : online ? 'Go offline' : 'Go online'}
-          </button>
-        </div>
-      </div>
-    </Surface>
     {!online && blocked.length > 0 && driver.availability !== 'busy' && <div className="flex items-start gap-3 rounded-2xl border border-[#F0E2C5] bg-[#FFFBF0] p-4 text-sm text-[#775D30]">
       <AlertCircle size={20} className="mt-0.5 shrink-0"/><div><b>Before going online</b><p className="!mt-1 !mb-0">{blocked.join(' ')}</p></div>
     </div>}
@@ -154,10 +141,40 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
         <div><p className="!mb-1 !text-xs !text-[#85958A]">Location</p><b className="text-[#274A3D]">{offer.emergency?.district || 'Shared on map'}</b></div>
         <div><p className="!mb-1 !text-xs !text-[#85958A]">Straight-line distance</p><b className="text-[#274A3D]">{offer.estimatedDistanceMeters == null ? 'Unavailable' : `${(offer.estimatedDistanceMeters/1000).toFixed(1)} km`}</b></div>
       </div>
+      {offer.emergency?.preferredHospital && <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#CEE7D8] bg-[#F1F9F3] p-3 text-xs text-[#245B46]">
+        <MapPin size={16} className="mt-0.5 shrink-0"/>
+        <span><b>Reporter preferred hospital:</b> {offer.emergency.preferredHospital.name}. Navigate to the patient first; hospital availability must be confirmed.</span>
+      </div>}
       <div className="mt-4"><FareEstimate quote={offer.fareQuote} compact showBreakdown title="Estimated trip fare" emptyText="Fare estimate is unavailable for this offer. Emergency dispatch is not delayed by pricing."/></div>
       <div className="mt-4 flex flex-wrap gap-2"><button className={primaryButton} disabled={busy || !online || !!activeTrip || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'accept')}><CheckCircle2 size={18}/>Accept request</button>
         <button className={outlineButton} disabled={busy || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'decline')}>Decline</button></div>
     </Surface>)}
+    {!activeTrip && !offers.length && recentCompletedTrip && <Surface className="!border-[#D5E7D9] !bg-gradient-to-r !from-[#F1F9F3] !to-white">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#DDF1E5] text-[#08735A]"><CheckCircle2 size={25}/></span>
+          <div>
+            <p className="!mb-1 text-xs font-extrabold uppercase tracking-wider text-[#72907B]">Most recent response</p>
+            <h2 className="!mb-1 !text-lg !font-extrabold !text-[#174233]">Journey completed</h2>
+            <p className="!mb-0 !text-sm !text-[#657E6F]">{recentCompletedTrip.hospital?.name || 'Hospital destination'} · {recentCompletedTrip.ambulance?.vehicleCode || 'Ambulance'}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-right">
+            <p className="!mb-1 text-xs font-bold text-[#6B8675]">{recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' ? 'Final fare' : 'Invoice'}</p>
+            <p className="!mb-0 text-lg font-extrabold text-[#145D45]">{recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' && recentCompletedTrip.invoice?.finalTotalPaisa != null
+              ? formatPaisa(recentCompletedTrip.invoice.finalTotalPaisa) : 'Needs review'}</p>
+            <StatePill value={recentCompletedTrip.invoice?.invoiceStatus !== 'ISSUED' ? 'NEEDS REVIEW' : recentCompletedTrip.invoice?.paymentStatus === 'PAID' ? 'PAID' : 'PAYMENT PENDING'}/>
+          </div>
+          {recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' && recentCompletedTrip.invoice?.paymentStatus !== 'PAID' &&
+           !(recentCompletedTrip.invoice?.paymentStatus === 'PENDING' && recentCompletedTrip.invoice?.paymentMethod === 'SSLCOMMERZ') &&
+            <button type="button" className={outlineButton} onClick={() => { setPaymentStage('payment'); setPaymentTrip(recentCompletedTrip); }}>
+              <Banknote size={17}/>Review payment
+            </button>}
+        </div>
+      </div>
+      {recentCompletedTrip.invoice?.invoiceStatus !== 'ISSUED' && <p className="!mb-0 !mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">The trip was completed, but its final invoice requires review. No unconfirmed fare should be collected.</p>}
+    </Surface>}
     {activeTrip ? <CurrentTrip activeTrip={activeTrip} driver={driver} gps={gps} busy={busy} onAdvance={(id, status) => {
       if (status === 'COMPLETED') {
         setPaymentStage('complete'); setPaymentTrip(activeTrip); return;
@@ -183,13 +200,6 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
         <p className="!mt-3 !mb-0 text-xs text-[#83968A]">Location updates need browser permission and an active tab.</p>
       </Surface>
     </div>}
-    {!activeTrip && recentUnpaidTrip && <Surface className="!border-[#E7D5B0] !bg-[#FFFAED]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="!mb-1 text-sm font-extrabold text-[#765A2E]">Trip completed — payment not confirmed</p>
-          <p className="!mb-0 text-xs text-[#857049]">View the final fare and confirm cash only if it was physically received. Online payments must be verified by SSLCommerz.</p></div>
-        <button type="button" className={outlineButton} onClick={() => { setPaymentStage('payment'); setPaymentTrip(recentUnpaidTrip); }}>Review payment</button>
-      </div>
-    </Surface>}
     {paymentTrip && <TripPaymentDialog key={`${paymentTrip._id}-${paymentStage}`} trip={paymentTrip}
       initialStage={paymentStage} onClose={() => setPaymentTrip(null)}
       onComplete={onAdvance} onUpdated={onPaymentUpdated}/>}

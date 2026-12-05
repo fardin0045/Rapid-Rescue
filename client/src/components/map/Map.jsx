@@ -29,7 +29,15 @@ function MapViewport({ center, driver, destination, route, following, onStopFoll
   // destination/route changes, not on every fresh GPS sample.
   useEffect(() => {
     if (onPick) {
-      map.setView([center.lat, center.lng], map.getZoom());
+      const key = `${center.lat.toFixed(4)}:${center.lng.toFixed(4)}:${destination?.lat ?? ''}:${destination?.lng ?? ''}`;
+      if (key === lastRouteKey.current) return;
+      lastRouteKey.current = key;
+      if (destination && Number.isFinite(destination.lat) && Number.isFinite(destination.lng)) {
+        map.fitBounds(L.latLngBounds([[center.lat, center.lng], [destination.lat, destination.lng]]),
+          { padding: [44, 44], maxZoom: 14, animate: false });
+      } else {
+        map.setView([center.lat, center.lng], map.getZoom());
+      }
       return;
     }
     const key = [center.lat, center.lng, destination?.lat, destination?.lng,

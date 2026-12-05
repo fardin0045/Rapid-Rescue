@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { Ambulance, Clock3, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { api } from '../../../services/api';
 import WorkspaceShell from '../../../components/layout/WorkspaceShell';
-import { Feedback, StatePill, Surface, WorkTitle, outlineButton } from '../../../components/dashboard/Primitives';
+import { Feedback, StatePill, Surface, WorkTitle, outlineButton, primaryButton } from '../../../components/dashboard/Primitives';
 import useDriverGps from '../hooks/useDriverGps';
 import DriverConsole from './DriverConsole';
 import DriverHistory from './DriverHistory';
@@ -75,17 +75,39 @@ export default function DriverPage({ user, onLogout }) {
     } catch (err) { setError(err.message); return { ok: false, error: err.message }; } finally { setBusy(false); }
   }
   const activeTrip = assignments.find(item => item.active);
+  const online = driver?.availability === 'available';
+  const canGoOnline = Boolean(driver?.readiness?.approved && driver?.readiness?.ambulanceReady &&
+    driver?.readiness?.freshGps && driver?.readiness?.noActiveTrip);
+  const gpsRecorded = driver?.location?.recordedAt && !Number.isNaN(new Date(driver.location.recordedAt).getTime())
+    ? new Date(driver.location.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
   return <WorkspaceShell role="driver" user={user} activeTab={tab} onLogout={onLogout}>
     <WorkTitle eyebrow={tab === 'console' ? 'DRIVER WORKSPACE' : 'DRIVER ACCOUNT'} title={titles[tab][0]}
-      subtitle={titles[tab][1]} tag={driver && <StatePill value={activeTrip ? activeTrip.status : driver.availability}/>}
-      action={<button type="button" onClick={() => refresh()} disabled={loading} className={outlineButton}><RefreshCw size={16}/>Refresh</button>}/>
+      subtitle={titles[tab][1]}
+      action={<div className="flex max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#DCE9E0] bg-white p-2 shadow-sm">
+        {driver && tab === 'console' && <>
+          <div className="flex min-w-0 items-center gap-2 rounded-xl bg-[#EAF7EF] px-3 py-2 text-[#116B55]" title={driver.provider?.name || 'Provider'}>
+            <Ambulance size={18} className="shrink-0"/>
+            <div className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-[#708B79]">Ambulance</span>
+              <strong className="block truncate text-sm">{driver.ambulance?.vehicleCode || 'Unassigned'}</strong></div>
+          </div>
+          <div className="min-w-0 px-1"><StatePill value={activeTrip ? activeTrip.status : driver.availability}/>
+            {gpsRecorded && <p className="!mb-0 !mt-1 flex items-center gap-1 !text-[10px] !text-[#718679]"><Clock3 size={12}/>GPS {gpsRecorded}</p>}</div>
+          <button type="button" className={`${online ? outlineButton : primaryButton} !min-h-10 !px-3 !text-xs`}
+            disabled={busy || driver.availability === 'busy' || (!online && !canGoOnline)} onClick={changeAvailability}>
+            {online ? <WifiOff size={15}/> : <Wifi size={15}/>}
+            {busy ? 'Updating…' : driver.availability === 'busy' ? 'Trip in progress' : online ? 'Go offline' : 'Go online'}
+          </button>
+        </>}
+        {driver && tab !== 'console' && <StatePill value={activeTrip ? activeTrip.status : driver.availability}/>}
+        <button type="button" onClick={() => refresh()} disabled={loading} className={`${outlineButton} !min-h-10 !px-3 !text-xs`}><RefreshCw size={15}/>Refresh</button>
+      </div>}/>
     <div className="mb-5"><Feedback error={error} success={message} onRetry={() => refresh()}/></div>
     {loading && !driver ? <Surface><p className="!mb-0 text-sm text-[#73867A]" role="status">Loading your driver information…</p></Surface>
     : driver && <>
       {tab === 'console' && <DriverConsole driver={driver} gps={gps} busy={busy}
         activeTrip={activeTrip} offers={offers} onToggle={changeAvailability}
         onRespond={offerDecision} onAdvance={advance}
-        recentUnpaidTrip={assignments.find(item => item.status === 'COMPLETED' && item.invoice?.invoiceStatus === 'ISSUED' && item.invoice?.paymentStatus !== 'PAID')}
+        recentCompletedTrip={assignments.find(item => item.status === 'COMPLETED')}
         onPaymentUpdated={() => refresh(true)}
         onHospitalSaved={() => { refresh(true); window.dispatchEvent(new Event('rr:route-change')); }}/>} 
       {tab === 'history' && <DriverHistory assignments={assignments} onRefresh={() => refresh(true)}/>} 

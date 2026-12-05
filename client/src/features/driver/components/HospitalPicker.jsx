@@ -7,6 +7,7 @@ const empty = { name: '', address: '', lat: '', lng: '' };
 export default function HospitalPicker({ assignmentId, current, busy, onSaved }) {
   const [hospitals, setHospitals] = useState([]);
   const [mode, setMode] = useState('directory');
+  const [editing, setEditing] = useState(!current);
   const [selected, setSelected] = useState('');
   const [manual, setManual] = useState(empty);
   const [loading, setLoading] = useState(true);
@@ -24,6 +25,7 @@ export default function HospitalPicker({ assignmentId, current, busy, onSaved })
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, [assignmentId]);
+  useEffect(() => { if (current?.name) setEditing(false); }, [current?.name, current?.lat, current?.lng]);
   async function save(event) {
     event.preventDefault(); if (saving || busy) return;
     const body = mode === 'directory' ? { source: 'directory', hospitalId: selected }
@@ -31,20 +33,25 @@ export default function HospitalPicker({ assignmentId, current, busy, onSaved })
     setSaving(true); setError(''); setSuccess('');
     try {
       await api(`/drivers/me/assignments/${assignmentId}/hospital`, { method: 'PATCH', body });
-      setSuccess('Hospital destination saved. Confirm it can receive the patient.'); onSaved?.();
+      setSuccess('Hospital destination saved. Confirm it can receive the patient.'); setEditing(false); onSaved?.();
     } catch (err) { setError(err.message); }
     finally { setSaving(false); }
   }
   const chosen = hospitals.find(h => h._id === selected);
   return <Surface>
-    <SurfaceHeader icon={Building2} title="Hospital destination" subtitle="Choose a hospital before starting transport."
+    <SurfaceHeader icon={Building2} title="Hospital destination" subtitle={current ? "Destination saved · confirm availability before transport." : "Choose a hospital before starting transport."}
       action={<button type="button" className={outlineButton} onClick={load} disabled={loading} title="Refresh hospital list" aria-label="Refresh hospitals"><RefreshCw size={15}/></button>}/>
     {current && <div className="mb-4 rounded-xl border border-[#CCEAD9] bg-[#EAF8EE] p-3 text-sm text-[#0B6852]">
       <span className="flex items-center gap-2 font-bold"><CheckCircle2 size={17}/>Selected: {current.name}</span>
       {current.address && <p className="!mb-0 !mt-1 !text-xs">{current.address}</p>}
+      {current.source === 'reporter_selected' && <p className="!mb-0 !mt-1 !text-xs !font-semibold">Chosen by the Reporter before SOS.</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={outlineButton} onClick={() => setEditing(value => !value)}>{editing ? 'Keep selected hospital' : 'Change hospital'}</button>
+        {current.phone && <a className="!text-xs !font-bold !underline" href={`tel:${current.phone}`}>Call hospital</a>}
+      </div>
     </div>}
     <p className="!mb-4 !text-xs !leading-relaxed !text-[#6F8076]">Hospital information may be outdated. Call the hospital to confirm emergency care and availability.</p>
-    <form onSubmit={save} className="space-y-4">
+    {(!current || editing) && <form onSubmit={save} className="space-y-4">
       <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3F8F3] p-1.5" role="group" aria-label="Choose hospital entry method">
         {[["directory","Hospital list"],["manual","Enter manually"]].map(([key,label]) => <label key={key} className={`cursor-pointer rounded-lg px-3 py-2.5 text-center text-xs font-bold ${mode===key ? 'bg-white text-[#087967] shadow-sm' : 'text-[#647D6E]'}`}>
           <input type="radio" name="hospital-method" value={key} checked={mode===key} onChange={() => setMode(key)} className="sr-only"/>{label}
@@ -69,7 +76,7 @@ export default function HospitalPicker({ assignmentId, current, busy, onSaved })
       <button type="submit" className={`${primaryButton} !w-full`} disabled={saving || busy || (mode === 'directory' && (loading || !selected))}>
         <MapPin size={16}/>{saving ? 'Saving…' : 'Save hospital destination'}
       </button>
-    </form>
+    </form>}
     <p className="!mt-3 !mb-0 text-[11px] leading-relaxed text-[#899C8E]">Map data: © OpenStreetMap contributors, ODbL 1.0. Opening hours and capacity are not verified.</p>
   </Surface>;
 }

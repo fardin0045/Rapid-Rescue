@@ -176,7 +176,7 @@ function Pricing({ rows, busyId, onSave }) {
       <label className="text-sm font-semibold text-[#526B5F]">Minimum fare (৳)<input className={`${fieldClass} mt-1`} type="number" min="0" step="0.01" value={form.minimumFare} onChange={e => update('minimumFare', e.target.value)}/></label>
       <label className="text-sm font-semibold text-[#526B5F]">Waiting per minute (৳)<input className={`${fieldClass} mt-1`} type="number" min="0" step="0.01" value={form.waitingPerMinute} onChange={e => update('waitingPerMinute', e.target.value)}/></label>
       <label className="text-sm font-semibold text-[#526B5F] sm:col-span-2">Platform commission (%)<input className={`${fieldClass} mt-1`} type="number" min="0" max="100" step="0.01" value={form.commission} onChange={e => update('commission', e.target.value)}/></label>
-    </div><p className="!my-3 !text-xs !leading-relaxed !text-[#839388]">Amounts are stored in integer paisa. Policy changes apply to new fare quotes; existing accepted quotes and invoices keep their saved snapshots.</p><button className={primaryButton} disabled={!policy || busyId === type} onClick={() => onSave(policy, form)}><Wallet size={16}/>Save platform rates</button></Surface>;
+    </div><p className="!my-3 !text-xs !leading-relaxed !text-[#839388]">All prices you enter are in Bangladeshi taka (৳). The system stores amounts precisely behind the scenes. New pricing applies only to future quotes; existing invoices remain unchanged.</p><button className={primaryButton} disabled={!policy || busyId === type} onClick={() => onSave(policy, form)}><Wallet size={16}/>Save platform rates</button></Surface>;
   })}</div>;
 }
 

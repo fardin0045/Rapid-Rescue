@@ -25,6 +25,8 @@ export const Emergency = model(
     notes: String,
     landmark: String,
     district: String,
+    preferredHospitalId: ref('Hospital', false),
+    preferredHospital: Schema.Types.Mixed,
     state: enumeration(states, 'CREATED'),
     activeOfferId: ref('DispatchOffer', false),
     assignedDriverId: ref('Driver', false),

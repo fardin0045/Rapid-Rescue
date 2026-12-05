@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ClipboardList, Clock3, MapPin, PhoneCall, ShieldAlert, Timer, XCircle } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ClipboardList, Clock3, MapPinned, PhoneCall, ShieldAlert, XCircle } from 'lucide-react';
 import { api, useRemote, time, date, short, labels } from '../../../lib';
 import { Form, Field, Loading } from '../../../components/ui';
 import { WorkTitle, Surface, SurfaceHeader, StatePill, Feedback, outlineButton } from '../../../components/dashboard/Primitives';
@@ -13,6 +13,7 @@ export default function Incident({ incidentId }) {
   const id = incidentId || params.id;
   const { data: incident, error, reload } = useRemote(id ? `/emergencies/${id}` : null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [showCompletedMap, setShowCompletedMap] = useState(false);
   if (!incident) return <div className="space-y-4"><Feedback error={error} onRetry={reload}/>
     {!error && <Surface><Loading/></Surface>}
     <Link className={outlineButton} to="/reporter/history"><ArrowLeft size={16}/>My requests</Link></div>;
@@ -28,6 +29,13 @@ export default function Incident({ incidentId }) {
       subtitle={`Requested ${date(incident.createdAt)}. Follow your emergency response below.`}
       tag={<StatePill value={state} type={state === 'COMPLETED' ? 'good' : ['CANCELLED','UNFULFILLED'].includes(state) ? 'bad' : 'warn'}/>}/>
     <Feedback error={error} onRetry={reload}/>
+    {incident.preferredHospital && <div className="flex items-start gap-3 rounded-2xl border border-[#CFE8D9] bg-[#EFF9F2] p-4 text-sm text-[#285945]">
+      <MapPinned size={20} className="mt-0.5 shrink-0 text-[#0B7C62]"/>
+      <div className="min-w-0"><b className="block">{incident.hospital?.source === 'reporter_selected' ? 'Your preferred hospital is saved' : 'Hospital preference submitted'}</b>
+        <p className="!mb-0 !mt-1">{incident.preferredHospital.name}. The ambulance first comes to your location, then goes to the hospital after pickup. The driver can change it if the hospital cannot accept the patient.</p>
+      </div>
+    </div>}
+
     {state === 'UNFULFILLED' && <div role="alert" className="flex items-start gap-3 rounded-2xl border border-[#F6D5D5] bg-red-50 p-4 text-sm text-red-800">
       <ShieldAlert size={20} className="shrink-0"/><p className="!mb-0">No available ambulance was assigned. For immediate emergency assistance, call <a href="tel:999" className="!font-bold !text-red-800 !underline">999</a>.</p>
     </div>}
@@ -43,7 +51,17 @@ export default function Incident({ incidentId }) {
             ? <InvoicePaymentCard invoice={incident.invoice} onUpdated={reload}/>
             : <Surface className="!border-[#F0E2C5] !bg-[#FFFAED]"><h2 className="!mb-1 !text-base !font-extrabold !text-[#775E31]">Final invoice is being prepared</h2><p className="!mb-0 !text-sm !text-[#826D48]">Your trip is complete. The final fare needs administrator review before payment can be requested.</p></Surface>
           : <FareEstimate quote={incident.fareQuote} range={incident.fareEstimateRange} showBreakdown title="Your estimated ambulance cost" emptyText="Your estimate will appear when nearby eligible ambulances are contacted. Emergency dispatch is never delayed by pricing."/>}
-        <LiveTracking incident={incident} incidentId={id} driver={incident.driver} provider={incident.provider} vehicle={incident.vehicle}/>
+        {state === 'COMPLETED' ? (
+          <Surface className="!p-4 sm:!p-5">
+            <button type="button" aria-expanded={showCompletedMap} onClick={() => setShowCompletedMap(value => !value)}
+              className="!flex !min-h-12 !w-full !items-center !justify-between !gap-3 !rounded-xl !border-0 !bg-[#F1F8F3] !px-4 !py-3 !text-left !font-bold !text-[#235640] hover:!bg-[#E8F5ED]">
+              <span className="flex items-center gap-2"><MapPinned size={19}/> {showCompletedMap ? 'Hide completed journey map' : 'View completed journey map'}</span>
+              <ChevronDown size={17} className={`shrink-0 transition-transform ${showCompletedMap ? 'rotate-180' : ''}`}/>
+            </button>
+            {showCompletedMap && <div className="mt-4"><LiveTracking incident={incident} incidentId={id} driver={incident.driver} provider={incident.provider} vehicle={incident.vehicle}/></div>}
+          </Surface>
+        ) : <LiveTracking incident={incident} incidentId={id} driver={incident.driver} provider={incident.provider} vehicle={incident.vehicle}/>}
+
       </div>
       <aside className="min-w-0 space-y-4">
         <Surface>

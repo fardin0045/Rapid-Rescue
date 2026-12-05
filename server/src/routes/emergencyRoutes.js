@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { auth, roles } from '../middleware/auth.js';
 import { sosLimiter } from '../middleware/rateLimiters.js';
-import { myEmergencies, createEmergency, getEmergency, updateEmergencyDetails, cancelEmergency } from '../controllers/emergencyController.js';
+import { myEmergencies, createEmergency, getEmergency, updateEmergencyDetails, cancelEmergency, hospitalsBeforeSos, previewHospitalRoute } from '../controllers/emergencyController.js';
 
 import { reporterTripRoute, reporterNearbyHospitals } from '../controllers/tripNavigationController.js';
 
@@ -14,6 +14,8 @@ router.param('incidentId', (req, res, next, value) => {
 });
 // Place /my before /:incidentId.
 router.get('/my', myEmergencies);
+router.get('/nearby-hospitals', hospitalsBeforeSos);
+router.get('/hospital-route-preview', previewHospitalRoute);
 router.post('/', sosLimiter, createEmergency);
 router.get('/:incidentId', getEmergency);
 router.get('/:incidentId/route', reporterTripRoute);

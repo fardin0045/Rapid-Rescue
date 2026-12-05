@@ -6,8 +6,17 @@ export function calculateFareAmounts({
   minimumFarePaisa,
   commissionRateBps = 1000,
 }) {
-  const values = [distanceMeters, baseFarePaisa, perKmPaisa, minimumFarePaisa, commissionRateBps];
-  if (!values.every(Number.isSafeInteger) || values.some(value => value < 0)) {
+  const values = [
+    distanceMeters,
+    baseFarePaisa,
+    perKmPaisa,
+    minimumFarePaisa,
+    commissionRateBps,
+  ];
+  if (
+    !values.every(Number.isSafeInteger) ||
+    values.some((value) => value < 0)
+  ) {
     throw new TypeError('Fare inputs must be non-negative safe integers');
   }
   if (commissionRateBps > 10_000) {
@@ -23,7 +32,7 @@ export function calculateFareAmounts({
   }
 
   const estimatedCommissionPaisa = Math.round(
-    estimatedTotalPaisa * commissionRateBps / 10_000,
+    (estimatedTotalPaisa * commissionRateBps) / 10_000,
   );
 
   return {
@@ -32,6 +41,8 @@ export function calculateFareAmounts({
     estimatedTotalPaisa,
     estimatedCommissionPaisa,
     estimatedProviderNetPaisa: estimatedTotalPaisa - estimatedCommissionPaisa,
-    minimumFareApplied: estimatedTotalPaisa === minimumFarePaisa && calculatedPaisa < minimumFarePaisa,
+    minimumFareApplied:
+      estimatedTotalPaisa === minimumFarePaisa &&
+      calculatedPaisa < minimumFarePaisa,
   };
 }

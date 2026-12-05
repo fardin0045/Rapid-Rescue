@@ -26,6 +26,7 @@ export const emergencySchema = coordinate.extend({
   idempotencyKey: z.string().min(8).max(100),
 
   district: z.string().trim().max(120).optional(),
+  preferredHospitalId: z.string().regex(/^[0-9a-f]{24}$/i).optional(),
 });
 
 export const detailsSchema = z.object({

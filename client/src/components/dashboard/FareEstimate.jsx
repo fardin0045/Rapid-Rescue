@@ -1,14 +1,6 @@
 import { Info, Wallet } from 'lucide-react';
-
-export function formatPaisa(value, currency = 'BDT') {
-  if (!Number.isFinite(Number(value))) return '—';
-  const amount = Number(value) / 100;
-  const formatted = new Intl.NumberFormat('en-BD', {
-    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
-  return currency === 'BDT' ? `৳${formatted}` : `${formatted} ${currency}`;
-}
+export { formatTaka, formatPaisa } from '../../utils/money';
+import { formatTaka } from '../../utils/money';
 
 export default function FareEstimate({
   quote,
@@ -36,10 +28,10 @@ export default function FareEstimate({
 
   const currency = quote?.currency || range?.currency || 'BDT';
   const amount = hasQuote
-    ? formatPaisa(quote.estimatedTotalPaisa, currency)
+    ? formatTaka(quote.estimatedTotalPaisa, currency)
     : Number(range.minPaisa) === Number(range.maxPaisa)
-      ? formatPaisa(range.minPaisa, currency)
-      : `${formatPaisa(range.minPaisa, currency)} – ${formatPaisa(range.maxPaisa, currency)}`;
+      ? formatTaka(range.minPaisa, currency)
+      : `${formatTaka(range.minPaisa, currency)} – ${formatTaka(range.maxPaisa, currency)}`;
 
   return <section className={cardClass} aria-label={title}>
     <div className="flex items-start justify-between gap-3">
@@ -62,12 +54,12 @@ export default function FareEstimate({
     </div>
 
     {hasQuote && showBreakdown && <div className="mt-3 space-y-2 border-t border-[#DCEADF] pt-3 text-xs">
-      <div className="flex justify-between gap-3 text-[#62786A]"><span>Base fare</span><b>{formatPaisa(quote.baseFarePaisa, currency)}</b></div>
-      <div className="flex justify-between gap-3 text-[#62786A]"><span>Estimated distance charge</span><b>{formatPaisa(quote.distanceChargePaisa, currency)}</b></div>
+      <div className="flex justify-between gap-3 text-[#62786A]"><span>Base fare</span><b>{formatTaka(quote.baseFarePaisa, currency)}</b></div>
+      <div className="flex justify-between gap-3 text-[#62786A]"><span>Estimated distance charge</span><b>{formatTaka(quote.distanceChargePaisa, currency)}</b></div>
       {quote.minimumFareApplied && <p className="!mb-0 text-[#8A6C35]">Minimum fare applied.</p>}
       {providerView && <>
-        <div className="flex justify-between gap-3 text-[#62786A]"><span>Platform commission ({(quote.commissionRateBps || 0) / 100}%)</span><b>{formatPaisa(quote.estimatedCommissionPaisa, currency)}</b></div>
-        <div className="flex justify-between gap-3 border-t border-[#DCEADF] pt-2 font-bold text-[#155B46]"><span>Estimated provider share</span><b>{formatPaisa(quote.estimatedProviderNetPaisa, currency)}</b></div>
+        <div className="flex justify-between gap-3 text-[#62786A]"><span>Platform commission ({(quote.commissionRateBps || 0) / 100}%)</span><b>{formatTaka(quote.estimatedCommissionPaisa, currency)}</b></div>
+        <div className="flex justify-between gap-3 border-t border-[#DCEADF] pt-2 font-bold text-[#155B46]"><span>Estimated provider share</span><b>{formatTaka(quote.estimatedProviderNetPaisa, currency)}</b></div>
       </>}
     </div>}
 

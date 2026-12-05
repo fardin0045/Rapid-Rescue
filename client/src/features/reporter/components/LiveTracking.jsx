@@ -33,11 +33,13 @@ export default function LiveTracking({ incident }) {
     const interval = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(interval);
   }, []);
-  const hospital = incident?.hospital || null;
+  const hospital = incident?.hospital || incident?.preferredHospital || null;
   const transporting = incident?.state === 'TRANSPORTING';
   const direction = transporting ? 'To receiving hospital' : 'To patient';
+  // Show the selected hospital pin early, while the actual navigation route
+  // still goes to the Reporter until transport begins.
   const destination = journey?.destination?.type === 'hospital'
-    ? journey.destination : transporting ? hospital : null;
+    ? journey.destination : hospital;
   const fallback = active && driverLocation && patient ? {
     source: 'straight-line',
     points: [[driverLocation.lat, driverLocation.lng],
@@ -107,7 +109,7 @@ export default function LiveTracking({ incident }) {
       {hospital && <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-white p-3">
         <Building2 size={21} className="shrink-0 text-[#0c6655]"/>
         <div className="text-sm">
-          <b>Hospital destination: {hospital.name}</b>
+          <b>{incident?.hospital ? 'Hospital destination' : 'Preferred hospital (not yet assigned)'}: {hospital.name}</b>
           <p className="!my-1 text-xs text-slate-600">{hospital.address || 'See location on map'} · Hospital availability must be confirmed.</p>
           {Number.isFinite(hospital.lat) && Number.isFinite(hospital.lng) &&
             <a target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0c6655]"

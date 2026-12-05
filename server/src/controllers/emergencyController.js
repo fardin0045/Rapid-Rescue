@@ -1,10 +1,14 @@
 import mongoose from 'mongoose';
-import { User, Emergency, IncidentEvent, DispatchOffer, Driver, FareQuote } from '../models/index.js';
-import { check, pointOf, terminal } from '../services/domain.js';
+import { User, Emergency, IncidentEvent, DispatchOffer, Driver, FareQuote, Hospital } from '../models/index.js';
+import { check, pointOf, latLng, distance, terminal } from '../services/domain.js';
 import { emergencySchema, detailsSchema, cancellationSchema } from '../validation/emergencySchemas.js';
 import { incidentSnapshot } from '../services/incidentSnapshot.js';
 import { queueDispatch } from '../services/dispatchService.js';
 import { notifyUser } from '../sockets/realtime.js';
+import { nearbyHospitals } from '../services/tripRouting.js';
+import { roadRoute } from '../services/roadRouting.js';
+import { directoryHospitalPreference } from '../services/hospitalPreference.js';
+import { z } from 'zod';
 
 export async function myEmergencies(req, res, next) {
       try {
@@ -19,6 +23,37 @@ export async function myEmergencies(req, res, next) {
       } catch (error) {
         next(error);
       }
+}
+
+// Reporters may browse nearby listed hospitals before pressing SOS.
+// Selection is optional; hospital acceptance/capacity is never assumed.
+const nearbyQuerySchema = z.object({
+  lat: z.coerce.number().finite().min(20.5).max(26.7),
+  lng: z.coerce.number().finite().min(88).max(92.7),
+});
+
+export async function hospitalsBeforeSos(req, res, next) {
+  try {
+    const location = nearbyQuerySchema.parse(req.query);
+    res.json(await nearbyHospitals(pointOf(location), 8));
+  } catch (error) { next(error); }
+}
+
+const previewQuerySchema = nearbyQuerySchema.extend({
+  hospitalId: z.string().regex(/^[0-9a-f]{24}$/i),
+});
+
+export async function previewHospitalRoute(req, res, next) {
+  try {
+    const input = previewQuerySchema.parse(req.query);
+    const hospital = await Hospital.findById(input.hospitalId)
+      .select('name location').lean();
+    check(hospital?.location?.coordinates?.length === 2 && hospital.name, 404, 'Hospital not found');
+    const destination = latLng(hospital.location);
+    check(distance(input, destination) <= 80_000, 400, 'Hospital is outside the nearby search area');
+    const route = await roadRoute({ lat: input.lat, lng: input.lng }, destination);
+    res.json({ route, destination: { ...destination, name: hospital.name } });
+  } catch (error) { next(error); }
 }
 
 export async function createEmergency(req, res, next) {
@@ -40,6 +75,17 @@ export async function createEmergency(req, res, next) {
           400,
           "Location is too old. Update your map pin or GPS location.",
         );
+
+        // A preferred hospital is a convenience, not a prerequisite for SOS.
+        // Re-read the hospital on the server and never trust browser coordinates.
+        let preferredHospitalId = null;
+        let preferredHospital = null;
+        if (data.preferredHospitalId) {
+          const hospital = await Hospital.findById(data.preferredHospitalId)
+            .select('name address location contact verificationState').lean();
+          preferredHospital = directoryHospitalPreference(hospital, data);
+          if (preferredHospital) preferredHospitalId = hospital._id;
+        }
 
         let incidentId = null;
 
@@ -110,6 +156,9 @@ export async function createEmergency(req, res, next) {
                   district:
                     data.district,
 
+                  preferredHospitalId,
+                  preferredHospital,
+
                   state: 'CREATED',
                 },
               ],
@@ -127,7 +176,9 @@ export async function createEmergency(req, res, next) {
                   eventType: "CREATED",
 
                   metadata: {
-                                        source: data.locationSource,
+                    source: data.locationSource,
+                    preferredHospitalSelected: Boolean(preferredHospitalId),
+                    preferredHospitalName: preferredHospital?.name || null,
                   },
                 },
               ],
