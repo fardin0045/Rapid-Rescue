@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Banknote, CheckCircle2, CreditCard, FileText, LoaderCircle, ShieldCheck, Wallet } from 'lucide-react';
 import { api } from '../../../services/api';
 import { formatPaisa } from '../../../components/dashboard/FareEstimate';
@@ -10,6 +10,12 @@ export default function InvoicePaymentCard({ invoice, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [options, setOptions] = useState(null);
+  useEffect(() => {
+    let active = true;
+    api('/payments/options').then(result => { if (active) setOptions(result); }).catch(() => { if (active) setOptions(null); });
+    return () => { active = false; };
+  }, []);
   if (!invoice) return null;
 
   async function payCash() {
@@ -52,10 +58,14 @@ export default function InvoicePaymentCard({ invoice, onUpdated }) {
         <p className="!mb-1 text-sm font-extrabold text-[#254B3D]">Choose how to pay</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" onClick={() => setMethod('CASH')} className={`flex min-h-[68px] items-center gap-3 rounded-xl border p-3 text-left ${method === 'CASH' ? 'border-[#0B806A] bg-[#EFF8F2]' : 'border-[#DCE8DF] bg-white'}`}><Banknote className="text-[#0B806A]" size={22}/><span><b className="block text-sm text-[#254B3D]">Cash to driver</b><small className="text-xs text-[#7A8C80]">Pay after the trip</small></span></button>
-          <button type="button" onClick={() => setMethod('SSLCOMMERZ')} className={`flex min-h-[68px] items-center gap-3 rounded-xl border p-3 text-left ${method === 'SSLCOMMERZ' ? 'border-[#0B806A] bg-[#EFF8F2]' : 'border-[#DCE8DF] bg-white'}`}><CreditCard className="text-[#0B806A]" size={22}/><span><b className="block text-sm text-[#254B3D]">Online payment</b><small className="text-xs text-[#7A8C80]">SSLCommerz secure checkout</small></span></button>
+          <button type="button" onClick={() => setMethod('SSLCOMMERZ')} className={`flex min-h-[68px] items-center gap-3 rounded-xl border p-3 text-left ${method === 'SSLCOMMERZ' ? 'border-[#0B806A] bg-[#EFF8F2]' : 'border-[#DCE8DF] bg-white'}`}><CreditCard className="text-[#0B806A]" size={22}/><span><b className="block text-sm text-[#254B3D]">Online payment</b><small className="text-xs text-[#7A8C80]">SSLCommerz {options?.online?.environment === 'live' ? 'live checkout' : 'sandbox (test payment)'}</small></span></button>
         </div>
         {method === 'CASH' ? <button type="button" className="!inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#0B7461] bg-[#0B7461] px-4 py-3 text-sm font-bold text-white hover:bg-[#095947] disabled:opacity-50" onClick={payCash} disabled={busy}>{busy ? <LoaderCircle className="animate-spin" size={17}/> : <Wallet size={17}/>}Confirm cash payment method</button>
-        : <form onSubmit={payOnline} className="space-y-3 rounded-xl border border-[#DDE9E0] bg-white p-4"><label className="block text-sm font-semibold text-[#526B5F]">Mobile number for gateway receipt<input className="mt-1 min-h-11 w-full rounded-xl border border-[#D9E4DC] bg-white px-3.5 py-2.5 text-sm text-[#193A34]" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01XXXXXXXXX" required minLength={10} maxLength={15}/></label><button className="!inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#0B7461] bg-[#0B7461] px-4 py-3 text-sm font-bold text-white hover:bg-[#095947] disabled:opacity-50" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" size={17}/> : <CreditCard size={17}/>}Continue to secure payment</button></form>}
+        : <form onSubmit={payOnline} className="space-y-3 rounded-xl border border-[#DDE9E0] bg-white p-4">
+          {options?.online && <div role="status" className={`rounded-xl border p-3 text-sm ${options.online.available ? 'border-green-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+            <b>{options.online.environment === 'sandbox' ? 'SSLCommerz Sandbox — test payment' : 'SSLCommerz online payment'}</b><br/>
+            {options.online.message}
+          </div>}<label className="block text-sm font-semibold text-[#526B5F]">Mobile number for gateway receipt<input className="mt-1 min-h-11 w-full rounded-xl border border-[#D9E4DC] bg-white px-3.5 py-2.5 text-sm text-[#193A34]" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01XXXXXXXXX" required minLength={10} maxLength={15}/></label><button className="!inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#0B7461] bg-[#0B7461] px-4 py-3 text-sm font-bold text-white hover:bg-[#095947] disabled:opacity-50" disabled={busy || options?.online?.available === false}>{busy ? <LoaderCircle className="animate-spin" size={17}/> : <CreditCard size={17}/>}Continue to secure payment</button></form>}
       </div>}
     </>}
     {error && <p role="alert" className="!mb-0 !mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}

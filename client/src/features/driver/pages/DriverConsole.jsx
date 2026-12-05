@@ -8,6 +8,7 @@ import MapProvider from '../../../components/map/Map';
 import FareEstimate from '../../../components/dashboard/FareEstimate';
 import useRoadRoute, { routeSummary } from '../../../hooks/useRoadRoute';
 import HospitalPicker from '../components/HospitalPicker';
+import TripPaymentDialog from '../components/TripPaymentDialog';
 import {
   BlankState, Feedback, MetricCard, StatePill, Surface, SurfaceHeader,
   outlineButton, primaryButton,
@@ -113,8 +114,10 @@ function CurrentTrip({ activeTrip, driver, gps, busy, onAdvance, onHospitalSaved
   </div>;
 }
 
-export default function DriverConsole({ driver, gps, busy, activeTrip, offers = [], onToggle, onRespond, onAdvance, onHospitalSaved }) {
+export default function DriverConsole({ driver, gps, busy, activeTrip, offers = [], onToggle, onRespond, onAdvance, onHospitalSaved, recentUnpaidTrip, onPaymentUpdated }) {
   const [now, setNow] = useState(Date.now());
+  const [paymentTrip, setPaymentTrip] = useState(null);
+  const [paymentStage, setPaymentStage] = useState('complete');
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()),1000); return () => clearInterval(id); },[]);
   const online = driver.availability === 'available';
   const blocked = [];
@@ -155,7 +158,12 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
       <div className="mt-4 flex flex-wrap gap-2"><button className={primaryButton} disabled={busy || !online || !!activeTrip || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'accept')}><CheckCircle2 size={18}/>Accept request</button>
         <button className={outlineButton} disabled={busy || new Date(offer.expiresAt) <= now} onClick={() => onRespond(offer._id,'decline')}>Decline</button></div>
     </Surface>)}
-    {activeTrip ? <CurrentTrip activeTrip={activeTrip} driver={driver} gps={gps} busy={busy} onAdvance={onAdvance} onHospitalSaved={onHospitalSaved}/>
+    {activeTrip ? <CurrentTrip activeTrip={activeTrip} driver={driver} gps={gps} busy={busy} onAdvance={(id, status) => {
+      if (status === 'COMPLETED') {
+        setPaymentStage('complete'); setPaymentTrip(activeTrip); return;
+      }
+      return onAdvance(id, status);
+    }} onHospitalSaved={onHospitalSaved}/>
     : !offers.length && <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,.8fr)]">
       <Surface className="flex min-h-[310px] flex-col items-center justify-center !bg-gradient-to-br !from-white !to-[#F0F9F3] text-center">
         <span className="mb-5 grid size-20 place-items-center rounded-[28px] bg-[#DFEEE5] text-[#087967]"><Radio size={34}/></span>
@@ -175,5 +183,15 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
         <p className="!mt-3 !mb-0 text-xs text-[#83968A]">Location updates need browser permission and an active tab.</p>
       </Surface>
     </div>}
+    {!activeTrip && recentUnpaidTrip && <Surface className="!border-[#E7D5B0] !bg-[#FFFAED]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><p className="!mb-1 text-sm font-extrabold text-[#765A2E]">Trip completed — payment not confirmed</p>
+          <p className="!mb-0 text-xs text-[#857049]">View the final fare and confirm cash only if it was physically received. Online payments must be verified by SSLCommerz.</p></div>
+        <button type="button" className={outlineButton} onClick={() => { setPaymentStage('payment'); setPaymentTrip(recentUnpaidTrip); }}>Review payment</button>
+      </div>
+    </Surface>}
+    {paymentTrip && <TripPaymentDialog key={`${paymentTrip._id}-${paymentStage}`} trip={paymentTrip}
+      initialStage={paymentStage} onClose={() => setPaymentTrip(null)}
+      onComplete={onAdvance} onUpdated={onPaymentUpdated}/>}
   </div>;
 }

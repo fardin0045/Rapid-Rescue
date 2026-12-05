@@ -68,9 +68,11 @@ export default function DriverPage({ user, onLogout }) {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await api(`/drivers/me/assignments/${id}/status`, { method: 'PATCH', body: { status } });
-      setMessage('Trip status updated.'); await refresh(true);
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
+      const result = await api(`/drivers/me/assignments/${id}/status`, { method: 'PATCH', body: { status } });
+      setMessage(status === 'COMPLETED' ? 'Trip completed. Review the final invoice before recording payment.' : 'Trip status updated.');
+      await refresh(true);
+      return result;
+    } catch (err) { setError(err.message); return { ok: false, error: err.message }; } finally { setBusy(false); }
   }
   const activeTrip = assignments.find(item => item.active);
   return <WorkspaceShell role="driver" user={user} activeTab={tab} onLogout={onLogout}>
@@ -83,6 +85,8 @@ export default function DriverPage({ user, onLogout }) {
       {tab === 'console' && <DriverConsole driver={driver} gps={gps} busy={busy}
         activeTrip={activeTrip} offers={offers} onToggle={changeAvailability}
         onRespond={offerDecision} onAdvance={advance}
+        recentUnpaidTrip={assignments.find(item => item.status === 'COMPLETED' && item.invoice?.invoiceStatus === 'ISSUED' && item.invoice?.paymentStatus !== 'PAID')}
+        onPaymentUpdated={() => refresh(true)}
         onHospitalSaved={() => { refresh(true); window.dispatchEvent(new Event('rr:route-change')); }}/>} 
       {tab === 'history' && <DriverHistory assignments={assignments} onRefresh={() => refresh(true)}/>} 
       {tab === 'profile' && <DriverProfile driver={driver} user={user} gps={gps}/>} 
