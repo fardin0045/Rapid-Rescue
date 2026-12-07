@@ -4,7 +4,7 @@ import {
   Clock3, CreditCard, History, MapPin, ReceiptText, RefreshCw,
 } from 'lucide-react';
 import TripPaymentDialog from '../components/TripPaymentDialog';
-import { formatPaisa } from '../../../components/dashboard/FareEstimate';
+import { formatTaka } from '../../../components/dashboard/FareEstimate';
 import { BlankState, StatePill, Surface } from '../../../components/dashboard/Primitives';
 
 const filters = [
@@ -78,8 +78,8 @@ export default function DriverHistory({ assignments = [], onRefresh }) {
       : <div className="space-y-3">
         {filtered.map(trip => {
           const inv = trip.invoice;
-          const amount = inv?.finalTotalPaisa != null ? formatPaisa(inv.finalTotalPaisa)
-            : trip.fareQuote?.estimatedTotalPaisa != null ? `${formatPaisa(trip.fareQuote.estimatedTotalPaisa)} est.` : 'Not available';
+          const amount = inv?.finalTotalTaka != null ? formatTaka(inv.finalTotalTaka)
+            : trip.fareQuote?.estimatedTotalTaka != null ? `${formatTaka(trip.fareQuote.estimatedTotalTaka)} est.` : 'Not available';
           return <article key={trip._id} className="rounded-2xl border border-[#E0EAE2] bg-white p-4 transition-colors hover:border-[#BFDAC8] hover:bg-[#FCFEFC] sm:p-5">
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,.9fr)_auto] xl:items-center">
               <div className="min-w-0">

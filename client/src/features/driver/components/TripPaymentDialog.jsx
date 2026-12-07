@@ -116,13 +116,13 @@ export default function TripPaymentDialog({
       onClose();
       return;
     }
-    if (!cashConfirmed || !Number.isSafeInteger(invoice?.finalTotalPaisa)) return;
+    if (!cashConfirmed || !Number.isFinite(invoice?.finalTotalTaka)) return;
     setBusy(true);
     setError('');
     try {
       await api(`/drivers/me/assignments/${trip._id}/cash-collected`, {
         method: 'POST',
-        body: { amountPaisa: invoice.finalTotalPaisa, acknowledged: true },
+        body: { amountTaka: invoice.finalTotalTaka, acknowledged: true },
       });
       await onUpdated?.();
       onClose();
@@ -136,12 +136,12 @@ export default function TripPaymentDialog({
 
   const paid = invoice?.paymentStatus === 'PAID';
   const invoiceReady = invoice?.invoiceStatus === 'ISSUED'
-    && Number.isSafeInteger(invoice?.finalTotalPaisa)
-    && invoice.finalTotalPaisa > 0;
+    && Number.isFinite(invoice?.finalTotalTaka)
+    && invoice.finalTotalTaka > 0;
   const onlinePending = invoice?.paymentStatus === 'PENDING'
     && invoice?.paymentMethod === 'SSLCOMMERZ';
   const paymentUnavailable = paid || onlinePending || !invoiceReady;
-  const amount = invoiceReady ? formatTaka(invoice.finalTotalPaisa) : 'Not yet available';
+  const amount = invoiceReady ? formatTaka(invoice.finalTotalTaka) : 'Not yet available';
   const hospitalName = trip?.hospital?.name || invoice?.destinationName || 'Selected hospital';
 
   const primaryClass = '!inline-flex !w-full !min-h-[48px] !items-center !justify-center !gap-2 !rounded-xl !border-0 !bg-[#0E7057] !px-5 !py-3 !text-sm !font-bold !text-white !shadow-[0_7px_20px_rgba(10,91,69,.18)] transition-colors hover:!bg-[#09543F] disabled:!cursor-not-allowed disabled:!opacity-45 sm:!w-auto';
@@ -243,8 +243,8 @@ export default function TripPaymentDialog({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="text-[#708477]">Earlier estimated fare</span>
                     <strong className="text-lg font-extrabold text-[#135D45]">
-                      {trip?.fareQuote?.estimatedTotalPaisa != null
-                        ? formatTaka(trip.fareQuote.estimatedTotalPaisa)
+                      {trip?.fareQuote?.estimatedTotalTaka != null
+                        ? formatTaka(trip.fareQuote.estimatedTotalTaka)
                         : 'Not available'}
                     </strong>
                   </div>

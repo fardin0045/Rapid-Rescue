@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Invoice, Payment, Assignment, Driver } from '../models/index.js';
 import { check } from '../services/domain.js';
 import { invoiceView } from '../services/invoiceService.js';
+import { isValidTaka, takaToUnits } from '../services/takaMath.js';
 import { newTransactionId, recordPaidPayment, sslCommerzConfig, validateSslCommerzTransaction } from '../services/paymentService.js';
 
 const onlineSchema = z.object({
@@ -10,7 +11,7 @@ const onlineSchema = z.object({
 }).strict();
 
 const cashReceiptSchema = z.object({
-  amountPaisa: z.number().int().positive(),
+  amountTaka: z.number().positive().refine(isValidTaka, 'Enter a valid amount in Taka'),
   acknowledged: z.literal(true),
 }).strict();
 
@@ -35,9 +36,9 @@ export async function confirmTripCashCollected(req, res, next) {
       }).session(session);
       check(invoice && invoice.invoiceStatus === 'ISSUED', 409,
         'The trip invoice needs review before payment can be collected');
-      check(Number.isSafeInteger(invoice.finalTotalPaisa) && invoice.finalTotalPaisa > 0,
+      check(isValidTaka(invoice.finalTotalTaka) && invoice.finalTotalTaka > 0,
         409, 'The final trip fare is not ready');
-      check(invoice.finalTotalPaisa === input.amountPaisa, 409,
+      check(takaToUnits(invoice.finalTotalTaka) === takaToUnits(input.amountTaka), 409,
         'The amount has changed. Refresh the invoice before confirming cash');
 
       if (invoice.paymentStatus === 'PAID') {
@@ -66,7 +67,7 @@ export async function confirmTripCashCollected(req, res, next) {
         driverId: invoice.driverId,
         providerId: invoice.providerId,
         method: 'CASH', status: 'AWAITING_CASH',
-        amountPaisa: invoice.finalTotalPaisa,
+        amountTaka: invoice.finalTotalTaka,
         currency: 'BDT', transactionId: newTransactionId(),
         metadata: {
           receiptSource: 'ASSIGNED_DRIVER',
@@ -116,7 +117,7 @@ async function ownedInvoice(invoiceId, reporterId) {
   check(mongoose.isValidObjectId(invoiceId), 400, 'Invalid invoice ID');
   const invoice = await Invoice.findOne({ _id: invoiceId, reporterId });
   check(invoice, 404, 'Invoice not found');
-  check(invoice.invoiceStatus === 'ISSUED' && Number.isSafeInteger(invoice.finalTotalPaisa) && invoice.finalTotalPaisa > 0,
+  check(invoice.invoiceStatus === 'ISSUED' && isValidTaka(invoice.finalTotalTaka) && invoice.finalTotalTaka > 0,
     409, 'This invoice is not ready for payment. Please contact support.');
   return invoice;
 }
@@ -126,7 +127,7 @@ export async function getMyInvoice(req, res, next) {
     const invoice = await ownedInvoice(req.params.invoiceId, req.user._id);
     const payments = await Payment.find({ invoiceId: invoice._id }).sort({ createdAt: -1 }).limit(10).lean();
     res.json({ invoice: invoiceView(invoice), payments: payments.map(p => ({
-      _id: p._id, method: p.method, status: p.status, amountPaisa: p.amountPaisa,
+      _id: p._id, method: p.method, status: p.status, amountTaka: p.amountTaka,
       transactionId: p.transactionId, createdAt: p.createdAt, paidAt: p.paidAt,
       failureReason: p.failureReason || '',
     })) });
@@ -148,7 +149,7 @@ export async function chooseCashPayment(req, res, next) {
         invoiceId: current._id, emergencyId: current.emergencyId,
         assignmentId: current.assignmentId, reporterId: current.reporterId,
         driverId: current.driverId, providerId: current.providerId,
-        method: 'CASH', status: 'AWAITING_CASH', amountPaisa: current.finalTotalPaisa,
+        method: 'CASH', status: 'AWAITING_CASH', amountTaka: current.finalTotalTaka,
         currency: 'BDT', transactionId: newTransactionId(),
       }], { session });
       current.paymentMethod = 'CASH';
@@ -181,7 +182,7 @@ export async function startOnlinePayment(req, res, next) {
         invoiceId: current._id, emergencyId: current.emergencyId,
         assignmentId: current.assignmentId, reporterId: current.reporterId,
         driverId: current.driverId, providerId: current.providerId,
-        method: 'SSLCOMMERZ', status: 'INITIATED', amountPaisa: current.finalTotalPaisa,
+        method: 'SSLCOMMERZ', status: 'INITIATED', amountTaka: current.finalTotalTaka,
         currency: 'BDT', transactionId, expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       }], { session });
       current.paymentMethod = 'SSLCOMMERZ';
@@ -191,7 +192,7 @@ export async function startOnlinePayment(req, res, next) {
       return created;
     });
 
-    const amount = (payment.amountPaisa / 100).toFixed(2);
+    const amount = payment.amountTaka.toFixed(2);
     const callbackBase = `${publicApi.replace(/\/$/, '')}/api/payments/sslcommerz`;
     const form = new URLSearchParams({
       store_id: gateway.storeId,
@@ -289,8 +290,8 @@ export async function sslCommerzSuccess(req, res) {
     check(payment, 404, 'Payment transaction not found');
     const validated = await validateSslCommerzTransaction(payload);
     check(String(validated.tran_id) === payment.transactionId, 400, 'Gateway transaction reference does not match');
-    const validatedAmount = Math.round(Number(validated.amount) * 100);
-    check(Number.isSafeInteger(validatedAmount) && validatedAmount === payment.amountPaisa, 400, 'Gateway amount does not match the invoice');
+    const validatedAmount = Number(validated.amount);
+    check(isValidTaka(validatedAmount) && takaToUnits(validatedAmount) === takaToUnits(payment.amountTaka), 400, 'Gateway amount does not match the invoice');
     check(String(validated.currency || '').toUpperCase() === 'BDT', 400, 'Gateway currency does not match');
     const finalization = await recordPaidPayment(payment._id, validated);
     const invoice = await Invoice.findById(payment.invoiceId).select('_id').lean();
@@ -319,7 +320,7 @@ export async function sslCommerzIpn(req, res) {
     if (!payment) return res.status(404).json({ error: 'Payment transaction not found' });
     const validated = await validateSslCommerzTransaction(payload);
     check(String(validated.tran_id) === payment.transactionId, 400, 'Transaction reference mismatch');
-    check(Math.round(Number(validated.amount) * 100) === payment.amountPaisa, 400, 'Payment amount mismatch');
+    check(isValidTaka(Number(validated.amount)) && takaToUnits(Number(validated.amount)) === takaToUnits(payment.amountTaka), 400, 'Payment amount mismatch');
     check(String(validated.currency || '').toUpperCase() === 'BDT', 400, 'Payment currency mismatch');
     const finalization = await recordPaidPayment(payment._id, validated);
     return res.json({ ok: true, duplicateCharge: Boolean(finalization?.duplicateCharge) });

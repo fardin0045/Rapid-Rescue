@@ -445,9 +445,9 @@ export async function getMyFinance(req, res, next) {
         {
           $group: {
             _id: null,
-            grossPaisa: { $sum: '$finalTotalPaisa' },
-            providerNetPaisa: { $sum: '$providerNetPaisa' },
-            commissionPaisa: { $sum: '$platformCommissionPaisa' },
+            grossTaka: { $sum: '$finalTotalTaka' },
+            providerNetTaka: { $sum: '$providerNetTaka' },
+            commissionTaka: { $sum: '$platformCommissionTaka' },
           },
         },
       ]),
@@ -457,44 +457,44 @@ export async function getMyFinance(req, res, next) {
       invoiceNumber: item.invoiceId?.invoiceNumber || '',
       collectionMethod: item.collectionMethod,
       settlementDirection: item.settlementDirection,
-      grossPaisa: item.grossPaisa,
-      platformCommissionPaisa: item.platformCommissionPaisa,
-      providerNetPaisa: item.providerNetPaisa,
+      grossTaka: item.grossTaka,
+      platformCommissionTaka: item.platformCommissionTaka,
+      providerNetTaka: item.providerNetTaka,
       settlementStatus: item.settlementStatus,
       settlementReference: item.settlementReference || '',
       createdAt: item.createdAt,
     }));
     const totals = paidTotals[0] || {
-      grossPaisa: 0,
-      providerNetPaisa: 0,
-      commissionPaisa: 0,
+      grossTaka: 0,
+      providerNetTaka: 0,
+      commissionTaka: 0,
     };
     res.json({
       totals: {
         ...totals,
-        commissionDuePaisa: rows
+        commissionDueTaka: rows
           .filter(
             (r) =>
               r.settlementStatus === 'OPEN' &&
               r.settlementDirection === 'PROVIDER_OWES_PLATFORM',
           )
-          .reduce((sum, r) => sum + r.platformCommissionPaisa, 0),
-        payoutDuePaisa: rows
+          .reduce((sum, r) => sum + r.platformCommissionTaka, 0),
+        payoutDueTaka: rows
           .filter(
             (r) =>
               r.settlementStatus === 'OPEN' &&
               r.settlementDirection === 'PLATFORM_OWES_PROVIDER',
           )
-          .reduce((sum, r) => sum + r.providerNetPaisa, 0),
+          .reduce((sum, r) => sum + r.providerNetTaka, 0),
       },
       invoices: invoices.map((i) => ({
         invoiceNumber: i.invoiceNumber,
         invoiceStatus: i.invoiceStatus,
         paymentStatus: i.paymentStatus,
         paymentMethod: i.paymentMethod,
-        finalTotalPaisa: i.finalTotalPaisa ?? null,
-        platformCommissionPaisa: i.platformCommissionPaisa ?? null,
-        providerNetPaisa: i.providerNetPaisa ?? null,
+        finalTotalTaka: i.finalTotalTaka ?? null,
+        platformCommissionTaka: i.platformCommissionTaka ?? null,
+        providerNetTaka: i.providerNetTaka ?? null,
         issuedAt: i.issuedAt,
         paidAt: i.paidAt,
       })),

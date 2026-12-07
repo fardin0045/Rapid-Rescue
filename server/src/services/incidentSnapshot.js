@@ -7,13 +7,13 @@ import { invoiceView } from './invoiceService.js';
 
 function estimateRange(quotes) {
   const amounts = quotes
-    .map(quote => Number(quote?.estimatedTotalPaisa))
-    .filter(amount => Number.isSafeInteger(amount) && amount >= 0);
+    .map(quote => Number(quote?.estimatedTotalTaka))
+    .filter(amount => Number.isFinite(amount) && amount >= 0);
   if (!amounts.length) return null;
   return {
     currency: 'BDT',
-    minPaisa: Math.min(...amounts),
-    maxPaisa: Math.max(...amounts),
+    minTaka: Math.min(...amounts),
+    maxTaka: Math.max(...amounts),
     quoteCount: amounts.length,
   };
 }

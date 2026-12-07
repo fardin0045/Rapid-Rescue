@@ -4,7 +4,7 @@
 
 `PlatformFarePolicy` is stored per ambulance type (`basic`, `advanced`). Only the administrator can change these values. Provider endpoints cannot mutate tariffs.
 
-All amounts are integer paisa. Initial values are examples and must be approved before public use:
+All monetary fields are BDT Taka values with up to two decimal places. Initial values are examples and must be approved before public use:
 
 | Type | Base | Per billable km | Minimum |
 |---|---:|---:|---:|
@@ -21,7 +21,7 @@ Initial commission: 1000 basis points (10%).
 4. Round any partial kilometre up to the next billable kilometre.
 5. `distance charge = billable km × per-km rate`.
 6. `estimated fare = max(minimum fare, base fare + distance charge)`.
-7. `estimated commission = round(estimated fare × 10%)`.
+7. `estimated commission = round(estimated fare × 10%, 2 decimal places)`.
 8. `estimated provider share = estimated fare − estimated commission`.
 
 The estimate excludes waiting time. If a non-zero waiting rate is configured, the final invoice adds waiting time measured between the driver's `ARRIVED` and `TRANSPORTING` timestamps.

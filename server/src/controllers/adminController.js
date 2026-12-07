@@ -15,23 +15,40 @@ import {
 } from '../models/index.js';
 import { check } from '../services/domain.js';
 import { notifyUser } from '../sockets/realtime.js';
+import {
+  isValidTaka,
+  calculateCommissionTaka,
+  takaToUnits,
+  unitsToTaka,
+} from '../services/takaMath.js';
 
 const statusSchema = z
   .object({ status: z.enum(['pending', 'approved', 'suspended']) })
   .strict();
-const moneyInt = z.number().int().min(0).max(100_000_000);
+const moneyTaka = z
+  .number()
+  .min(0)
+  .max(1_000_000)
+  .refine(isValidTaka, 'Enter a valid amount in Taka (up to 2 decimal places)');
 const pricingSchema = z
   .object({
-    baseFarePaisa: moneyInt,
-    perKmPaisa: moneyInt,
-    minimumFarePaisa: moneyInt,
-    waitingPerMinutePaisa: moneyInt.default(0),
+    baseFareTaka: moneyTaka,
+    perKmTaka: moneyTaka,
+    minimumFareTaka: moneyTaka,
+    waitingPerMinuteTaka: moneyTaka.default(0),
     commissionRateBps: z.number().int().min(0).max(10000),
   })
   .strict();
 const issueInvoiceSchema = z
   .object({
-    amountPaisa: z.number().int().min(1).max(100_000_000),
+    amountTaka: z
+      .number()
+      .positive()
+      .max(1_000_000)
+      .refine(
+        isValidTaka,
+        'Enter a valid amount in Taka (up to 2 decimal places)',
+      ),
     note: z
       .string()
       .trim()
@@ -100,9 +117,9 @@ export async function getOverview(req, res, next) {
         {
           $group: {
             _id: null,
-            grossPaisa: { $sum: '$finalTotalPaisa' },
-            commissionPaisa: { $sum: '$platformCommissionPaisa' },
-            providerNetPaisa: { $sum: '$providerNetPaisa' },
+            grossTaka: { $sum: '$finalTotalTaka' },
+            commissionTaka: { $sum: '$platformCommissionTaka' },
+            providerNetTaka: { $sum: '$providerNetTaka' },
           },
         },
       ]),
@@ -121,9 +138,9 @@ export async function getOverview(req, res, next) {
       invoices,
       openLedger,
       paid: paidAgg[0] || {
-        grossPaisa: 0,
-        commissionPaisa: 0,
-        providerNetPaisa: 0,
+        grossTaka: 0,
+        commissionTaka: 0,
+        providerNetTaka: 0,
       },
     });
   } catch (error) {
@@ -429,9 +446,9 @@ export async function listInvoices(req, res, next) {
         invoiceStatus: i.invoiceStatus,
         paymentStatus: i.paymentStatus,
         paymentMethod: i.paymentMethod,
-        finalTotalPaisa: i.finalTotalPaisa ?? null,
-        platformCommissionPaisa: i.platformCommissionPaisa ?? null,
-        providerNetPaisa: i.providerNetPaisa ?? null,
+        finalTotalTaka: i.finalTotalTaka ?? null,
+        platformCommissionTaka: i.platformCommissionTaka ?? null,
+        providerNetTaka: i.providerNetTaka ?? null,
         issuedAt: i.issuedAt,
         paidAt: i.paidAt,
         reporter: i.reporterId
@@ -468,34 +485,36 @@ export async function issueReviewedInvoice(req, res, next) {
       active: true,
     }).lean();
     const rate = policy?.commissionRateBps ?? 1000;
-    const commission = Math.round((input.amountPaisa * rate) / 10000);
+    const commission = calculateCommissionTaka(input.amountTaka, rate);
     invoice.invoiceStatus = 'ISSUED';
     invoice.paymentStatus = 'UNPAID';
     invoice.fareBasis = 'ADMIN_REVIEW';
-    invoice.subtotalPaisa = input.amountPaisa;
-    invoice.finalTotalPaisa = input.amountPaisa;
+    invoice.subtotalTaka = input.amountTaka;
+    invoice.finalTotalTaka = input.amountTaka;
     invoice.commissionRateBps = rate;
-    invoice.platformCommissionPaisa = commission;
-    invoice.providerNetPaisa = input.amountPaisa - commission;
+    invoice.platformCommissionTaka = commission;
+    invoice.providerNetTaka = unitsToTaka(
+      takaToUnits(input.amountTaka) - takaToUnits(commission),
+    );
     invoice.lineItems = [
       {
         code: 'REVIEWED_FARE',
         description: 'Administrator-reviewed ambulance fare',
         quantity: 1,
-        unitAmountPaisa: input.amountPaisa,
-        totalAmountPaisa: input.amountPaisa,
+        unitAmountTaka: input.amountTaka,
+        totalAmountTaka: input.amountTaka,
       },
     ];
     invoice.adminNote = input.note;
     await invoice.save();
     await audit(req, 'INVOICE_MANUALLY_ISSUED', 'Invoice', invoice._id, {
-      amountPaisa: input.amountPaisa,
+      amountTaka: input.amountTaka,
     });
     res.json({
       ok: true,
       invoiceId: invoice._id,
       invoiceStatus: invoice.invoiceStatus,
-      finalTotalPaisa: invoice.finalTotalPaisa,
+      finalTotalTaka: invoice.finalTotalTaka,
     });
   } catch (error) {
     next(error);
@@ -507,7 +526,7 @@ export async function listPayments(req, res, next) {
     const rows = await Payment.find()
       .sort({ createdAt: -1 })
       .limit(500)
-      .populate('invoiceId', 'invoiceNumber finalTotalPaisa')
+      .populate('invoiceId', 'invoiceNumber finalTotalTaka')
       .populate('reporterId', 'name email')
       .lean();
     res.json(
@@ -516,14 +535,14 @@ export async function listPayments(req, res, next) {
         transactionId: p.transactionId,
         method: p.method,
         status: p.status,
-        amountPaisa: p.amountPaisa,
+        amountTaka: p.amountTaka,
         createdAt: p.createdAt,
         paidAt: p.paidAt,
         failureReason: p.failureReason || '',
         invoice: p.invoiceId
           ? {
               invoiceNumber: p.invoiceId.invoiceNumber,
-              finalTotalPaisa: p.invoiceId.finalTotalPaisa,
+              finalTotalTaka: p.invoiceId.finalTotalTaka,
             }
           : null,
         reporter: p.reporterId
@@ -552,9 +571,9 @@ export async function listLedger(req, res, next) {
         invoiceNumber: l.invoiceId?.invoiceNumber || '',
         collectionMethod: l.collectionMethod,
         settlementDirection: l.settlementDirection,
-        grossPaisa: l.grossPaisa,
-        platformCommissionPaisa: l.platformCommissionPaisa,
-        providerNetPaisa: l.providerNetPaisa,
+        grossTaka: l.grossTaka,
+        platformCommissionTaka: l.platformCommissionTaka,
+        providerNetTaka: l.providerNetTaka,
         settlementStatus: l.settlementStatus,
         settlementReference: l.settlementReference || '',
         createdAt: l.createdAt,
@@ -608,10 +627,10 @@ export async function getPricing(req, res, next) {
         _id: p._id,
         ambulanceType: p.ambulanceType,
         currency: p.currency,
-        baseFarePaisa: p.baseFarePaisa,
-        perKmPaisa: p.perKmPaisa,
-        minimumFarePaisa: p.minimumFarePaisa,
-        waitingPerMinutePaisa: p.waitingPerMinutePaisa,
+        baseFareTaka: p.baseFareTaka,
+        perKmTaka: p.perKmTaka,
+        minimumFareTaka: p.minimumFareTaka,
+        waitingPerMinuteTaka: p.waitingPerMinuteTaka,
         commissionRateBps: p.commissionRateBps,
         version: p.version,
         effectiveFrom: p.effectiveFrom,
@@ -628,14 +647,14 @@ export async function updatePricing(req, res, next) {
     check(['basic', 'advanced'].includes(type), 400, 'Invalid ambulance type');
     const input = pricingSchema.parse(req.body);
     check(
-      input.baseFarePaisa > 0 &&
-        input.perKmPaisa > 0 &&
-        input.minimumFarePaisa > 0,
+      input.baseFareTaka > 0 &&
+        input.perKmTaka > 0 &&
+        input.minimumFareTaka > 0,
       400,
       'Base fare, per-kilometre fare and minimum fare must be greater than zero',
     );
     check(
-      input.minimumFarePaisa >= input.baseFarePaisa,
+      input.minimumFareTaka >= input.baseFareTaka,
       400,
       'Minimum fare must be at least the base fare',
     );

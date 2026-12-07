@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ClipboardList, Download, Radio, RefreshCw, Truck } from 'lucide-react';
 import { api } from '../../../services/api';
-import FareEstimate, { formatPaisa } from '../../../components/dashboard/FareEstimate';
+import FareEstimate, { formatTaka } from '../../../components/dashboard/FareEstimate';
 import {
   BlankState, Feedback, MetricCard, StatePill, Surface, SurfaceHeader,
   outlineButton, tableClass, tableWrap,
@@ -21,8 +21,8 @@ export default function ProviderTrips() {
     const rows = [['Incident','Driver','Ambulance','Status','Final / estimated fare','Provider share','Payment','Accepted'],
       ...trips.map(t => [t.emergency?.incidentType || 'Emergency', t.driver?.name || '',
         t.ambulance?.vehicleCode || '', t.status,
-        t.invoice?.finalTotalPaisa != null ? formatPaisa(t.invoice.finalTotalPaisa) : t.fareQuote ? formatPaisa(t.fareQuote.estimatedTotalPaisa) : '',
-        t.invoice?.providerNetPaisa != null ? formatPaisa(t.invoice.providerNetPaisa) : t.fareQuote ? formatPaisa(t.fareQuote.estimatedProviderNetPaisa) : '', t.invoice?.paymentStatus || '', t.acceptedAt || ''])];
+        t.invoice?.finalTotalTaka != null ? formatTaka(t.invoice.finalTotalTaka) : t.fareQuote ? formatTaka(t.fareQuote.estimatedTotalTaka) : '',
+        t.invoice?.providerNetTaka != null ? formatTaka(t.invoice.providerNetTaka) : t.fareQuote ? formatTaka(t.fareQuote.estimatedProviderNetTaka) : '', t.invoice?.paymentStatus || '', t.acceptedAt || ''])];
     const cell = value => `"${String(value ?? '').replace(/^[=+@-]/,"'").replaceAll('"','""')}"`;
     const csv = rows.map(row => row.map(cell).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -49,14 +49,14 @@ export default function ProviderTrips() {
           <div className="flex items-start justify-between gap-2"><b className="text-sm text-[#2B4F40]">{t.emergency?.incidentType || 'Emergency'}</b><StatePill value={t.status}/></div>
           <p className="!my-2 text-xs text-[#7D9183]">{t.emergency?.district || 'Location shared'} · {t.ambulance?.vehicleCode || 'Ambulance'}</p>
           <p className="!mb-0 text-xs text-[#657E6E]">Driver: {t.driver?.name || '—'}</p>
-          {t.invoice?.finalTotalPaisa != null ? <div className="mt-3 rounded-xl bg-[#F1F8F2] p-3 text-sm"><b className="text-[#155B46]">Final fare: {formatPaisa(t.invoice.finalTotalPaisa)}</b><p className="!mb-0 !mt-1 text-xs text-[#6F8477]">Provider share: {formatPaisa(t.invoice.providerNetPaisa)} · <span className="capitalize">{t.invoice.paymentStatus?.toLowerCase()}</span></p></div> : t.fareQuote && <div className="mt-3"><FareEstimate quote={t.fareQuote} providerView compact title="Estimated fare & provider share"/></div>}
+          {t.invoice?.finalTotalTaka != null ? <div className="mt-3 rounded-xl bg-[#F1F8F2] p-3 text-sm"><b className="text-[#155B46]">Final fare: {formatTaka(t.invoice.finalTotalTaka)}</b><p className="!mb-0 !mt-1 text-xs text-[#6F8477]">Provider share: {formatTaka(t.invoice.providerNetTaka)} · <span className="capitalize">{t.invoice.paymentStatus?.toLowerCase()}</span></p></div> : t.fareQuote && <div className="mt-3"><FareEstimate quote={t.fareQuote} providerView compact title="Estimated fare & provider share"/></div>}
         </div>)}</div>
         <div className={`${tableWrap} hidden sm:block`}><table className={tableClass}>
           <thead><tr><th>Request</th><th>Driver</th><th>Ambulance</th><th>Progress</th><th>Final / estimated fare</th><th>Provider share</th><th>Payment</th><th>Accepted</th></tr></thead>
           <tbody>{trips.map(t => <tr key={t._id}><td><b>{t.emergency?.incidentType || 'Emergency'}</b><span className="block text-xs text-[#809388]">{t.emergency?.district || 'Location shared'}</span></td>
             <td>{t.driver?.name || '—'}</td><td>{t.ambulance?.vehicleCode || '—'}</td><td><StatePill value={t.status}/></td>
-            <td>{t.invoice?.finalTotalPaisa != null ? formatPaisa(t.invoice.finalTotalPaisa) : t.fareQuote ? `${formatPaisa(t.fareQuote.estimatedTotalPaisa)} (est.)` : '—'}</td>
-            <td>{t.invoice?.providerNetPaisa != null ? formatPaisa(t.invoice.providerNetPaisa) : t.fareQuote ? formatPaisa(t.fareQuote.estimatedProviderNetPaisa) : '—'}</td>
+            <td>{t.invoice?.finalTotalTaka != null ? formatTaka(t.invoice.finalTotalTaka) : t.fareQuote ? `${formatTaka(t.fareQuote.estimatedTotalTaka)} (est.)` : '—'}</td>
+            <td>{t.invoice?.providerNetTaka != null ? formatTaka(t.invoice.providerNetTaka) : t.fareQuote ? formatTaka(t.fareQuote.estimatedProviderNetTaka) : '—'}</td>
             <td>{t.invoice ? <StatePill value={t.invoice.paymentStatus}/> : '—'}</td>
             <td>{t.acceptedAt ? new Date(t.acceptedAt).toLocaleString() : '—'}</td></tr>)}</tbody>
         </table></div></>}

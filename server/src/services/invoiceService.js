@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Emergency, FareQuote, Invoice } from '../models/index.js';
 import { calculateInvoiceAmounts } from './invoiceMath.js';
+import { isValidTaka } from './takaMath.js';
 
 function makeInvoiceNumber() {
   const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
@@ -34,7 +35,7 @@ export async function createInvoiceForCompletedAssignment(assignment, session) {
     distanceSource: quote?.distanceSource || null,
   };
 
-  if (!quote || !Number.isSafeInteger(quote.estimatedTotalPaisa) || quote.estimatedTotalPaisa < 1) {
+  if (!quote || !isValidTaka(quote.estimatedTotalTaka) || quote.estimatedTotalTaka < 1) {
     const [invoice] = await Invoice.create([{
       ...base,
       invoiceStatus: 'NEEDS_REVIEW',
@@ -58,12 +59,12 @@ export async function createInvoiceForCompletedAssignment(assignment, session) {
     fareBasis: 'ACCEPTED_QUOTE',
     lineItems: amounts.lineItems,
     waitingMinutes: amounts.waitingMinutes,
-    waitingChargePaisa: amounts.waitingChargePaisa,
-    subtotalPaisa: amounts.subtotalPaisa,
-    finalTotalPaisa: amounts.finalTotalPaisa,
+    waitingChargeTaka: amounts.waitingChargeTaka,
+    subtotalTaka: amounts.subtotalTaka,
+    finalTotalTaka: amounts.finalTotalTaka,
     commissionRateBps: amounts.commissionRateBps,
-    platformCommissionPaisa: amounts.platformCommissionPaisa,
-    providerNetPaisa: amounts.providerNetPaisa,
+    platformCommissionTaka: amounts.platformCommissionTaka,
+    providerNetTaka: amounts.providerNetTaka,
     adminNote: 'Final invoice uses the accepted platform fare quote. Waiting time is charged only when a non-zero platform waiting rate is configured; tolls and taxes are excluded.',
   }], { session });
   return invoice;
@@ -81,14 +82,14 @@ export function invoiceView(invoice) {
     destinationName: invoice.destinationName || '',
     distanceMeters: invoice.distanceMeters ?? null,
     waitingMinutes: invoice.waitingMinutes ?? 0,
-    waitingChargePaisa: invoice.waitingChargePaisa ?? 0,
+    waitingChargeTaka: invoice.waitingChargeTaka ?? 0,
     distanceSource: invoice.distanceSource || null,
     lineItems: invoice.lineItems || [],
-    subtotalPaisa: invoice.subtotalPaisa ?? null,
-    finalTotalPaisa: invoice.finalTotalPaisa ?? null,
+    subtotalTaka: invoice.subtotalTaka ?? null,
+    finalTotalTaka: invoice.finalTotalTaka ?? null,
     commissionRateBps: invoice.commissionRateBps ?? 1000,
-    platformCommissionPaisa: invoice.platformCommissionPaisa ?? null,
-    providerNetPaisa: invoice.providerNetPaisa ?? null,
+    platformCommissionTaka: invoice.platformCommissionTaka ?? null,
+    providerNetTaka: invoice.providerNetTaka ?? null,
     issuedAt: invoice.issuedAt || invoice.createdAt,
     paidAt: invoice.paidAt || null,
     adminNote: invoice.adminNote || '',

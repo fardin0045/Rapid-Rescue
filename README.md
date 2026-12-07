@@ -1,3 +1,5 @@
+> **Taka-only financial field update:** If upgrading an existing RapidRescue MongoDB database, read `README_TAKA_MIGRATION.md` before running this source.
+
 # RapidRescue — Emergency Ambulance Response Platform
 
 RapidRescue is a full-stack MVP for coordinating emergency ambulance requests in Bangladesh. It includes reporter, driver, provider and administrator workspaces; geolocation-based dispatch; trip tracking; platform-controlled fare estimates; trip invoices; cash and SSLCommerz payment workflows; provider commission accounting; and administrative operations.
@@ -10,7 +12,7 @@ RapidRescue is a full-stack MVP for coordinating emergency ambulance requests in
 - Backend: Node.js 22+, Express 5, Mongoose 9, MongoDB Atlas, Socket.IO
 - Authentication: server-side sessions in HttpOnly cookies, bcrypt password hashes, role authorization
 - Payments: cash collection workflow and SSLCommerz hosted checkout integration
-- Currency: BDT, stored as integer paisa
+- Currency: BDT, stored as BDT Taka with two decimal places
 
 ## Project structure
 
@@ -149,7 +151,7 @@ Starter policies are editable in the Admin → Fare settings area. These default
 | Basic | ৳300 | ৳25 | ৳300 |
 | Advanced | ৳500 | ৳40 | ৳500 |
 
-The initial commission is 10% (1000 basis points). Fare values are stored as integer paisa. Each quote snapshots the policy values at the time of quoting, so changing rates does not rewrite accepted quotes or already-issued invoices. Partial kilometres are rounded up.
+The initial commission is 10% (1000 basis points). Fare values are stored as BDT Taka with two decimal places. Each quote snapshots the policy values at the time of quoting, so changing rates does not rewrite accepted quotes or already-issued invoices. Partial kilometres are rounded up.
 
 ### Invoice basis and limitations
 

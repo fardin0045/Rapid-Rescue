@@ -5,7 +5,7 @@ import {
   ShieldCheck, Timer, Truck, Wifi, WifiOff,
 } from 'lucide-react';
 import MapProvider from '../../../components/map/Map';
-import FareEstimate, { formatPaisa } from '../../../components/dashboard/FareEstimate';
+import FareEstimate, { formatTaka } from '../../../components/dashboard/FareEstimate';
 import useRoadRoute, { routeSummary } from '../../../hooks/useRoadRoute';
 import HospitalPicker from '../components/HospitalPicker';
 import TripPaymentDialog from '../components/TripPaymentDialog';
@@ -162,8 +162,8 @@ export default function DriverConsole({ driver, gps, busy, activeTrip, offers = 
         <div className="flex flex-wrap items-center gap-3">
           <div className="text-right">
             <p className="!mb-1 text-xs font-bold text-[#6B8675]">{recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' ? 'Final fare' : 'Invoice'}</p>
-            <p className="!mb-0 text-lg font-extrabold text-[#145D45]">{recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' && recentCompletedTrip.invoice?.finalTotalPaisa != null
-              ? formatPaisa(recentCompletedTrip.invoice.finalTotalPaisa) : 'Needs review'}</p>
+            <p className="!mb-0 text-lg font-extrabold text-[#145D45]">{recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' && recentCompletedTrip.invoice?.finalTotalTaka != null
+              ? formatTaka(recentCompletedTrip.invoice.finalTotalTaka) : 'Needs review'}</p>
             <StatePill value={recentCompletedTrip.invoice?.invoiceStatus !== 'ISSUED' ? 'NEEDS REVIEW' : recentCompletedTrip.invoice?.paymentStatus === 'PAID' ? 'PAID' : 'PAYMENT PENDING'}/>
           </div>
           {recentCompletedTrip.invoice?.invoiceStatus === 'ISSUED' && recentCompletedTrip.invoice?.paymentStatus !== 'PAID' &&

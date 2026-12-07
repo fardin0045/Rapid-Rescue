@@ -1,3 +1,5 @@
+> **Financial compatibility:** For the current Taka-only refactor, follow `README_TAKA_MIGRATION.md` before deploying. This hospital-UI guide does not replace the required monetary database migration.
+
 # RapidRescue — Optional Hospital Before SOS + Compact Driver Header + Responsive Payment Popup
 
 ## Based on

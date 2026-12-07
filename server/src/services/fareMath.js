@@ -1,48 +1,52 @@
-/** Pure integer-paisa fare calculation shared by quote and future invoice services. */
+import {
+  takaToUnits,
+  unitsToTaka,
+  calculateCommissionTaka,
+} from './takaMath.js';
+
+/** Calculate Taka-denominated platform fare and commission accurately. */
 export function calculateFareAmounts({
   distanceMeters,
-  baseFarePaisa,
-  perKmPaisa,
-  minimumFarePaisa,
+  baseFareTaka,
+  perKmTaka,
+  minimumFareTaka,
   commissionRateBps = 1000,
 }) {
-  const values = [
-    distanceMeters,
-    baseFarePaisa,
-    perKmPaisa,
-    minimumFarePaisa,
-    commissionRateBps,
-  ];
-  if (
-    !values.every(Number.isSafeInteger) ||
-    values.some((value) => value < 0)
-  ) {
-    throw new TypeError('Fare inputs must be non-negative safe integers');
+  if (!Number.isSafeInteger(distanceMeters) || distanceMeters < 0) {
+    throw new TypeError(
+      'Distance must be a non-negative safe integer in metres',
+    );
   }
-  if (commissionRateBps > 10_000) {
+  const baseUnits = takaToUnits(baseFareTaka);
+  const perKmUnits = takaToUnits(perKmTaka);
+  const minimumUnits = takaToUnits(minimumFareTaka);
+  if (
+    !Number.isSafeInteger(commissionRateBps) ||
+    commissionRateBps < 0 ||
+    commissionRateBps > 10_000
+  ) {
     throw new RangeError('Commission cannot exceed 10000 basis points');
   }
-
   const billableKilometers = Math.ceil(distanceMeters / 1000);
-  const distanceChargePaisa = billableKilometers * perKmPaisa;
-  const calculatedPaisa = baseFarePaisa + distanceChargePaisa;
-  const estimatedTotalPaisa = Math.max(minimumFarePaisa, calculatedPaisa);
-  if (!Number.isSafeInteger(estimatedTotalPaisa)) {
+  const distanceUnits = billableKilometers * perKmUnits;
+  const calculatedUnits = baseUnits + distanceUnits;
+  const totalUnits = Math.max(minimumUnits, calculatedUnits);
+  if (!Number.isSafeInteger(totalUnits))
     throw new RangeError('Calculated fare exceeds the safe integer range');
-  }
-
-  const estimatedCommissionPaisa = Math.round(
-    (estimatedTotalPaisa * commissionRateBps) / 10_000,
+  const estimatedTotalTaka = unitsToTaka(totalUnits);
+  const estimatedCommissionTaka = calculateCommissionTaka(
+    estimatedTotalTaka,
+    commissionRateBps,
   );
-
   return {
     billableKilometers,
-    distanceChargePaisa,
-    estimatedTotalPaisa,
-    estimatedCommissionPaisa,
-    estimatedProviderNetPaisa: estimatedTotalPaisa - estimatedCommissionPaisa,
+    distanceChargeTaka: unitsToTaka(distanceUnits),
+    estimatedTotalTaka,
+    estimatedCommissionTaka,
+    estimatedProviderNetTaka: unitsToTaka(
+      totalUnits - takaToUnits(estimatedCommissionTaka),
+    ),
     minimumFareApplied:
-      estimatedTotalPaisa === minimumFarePaisa &&
-      calculatedPaisa < minimumFarePaisa,
+      totalUnits === minimumUnits && calculatedUnits < minimumUnits,
   };
 }

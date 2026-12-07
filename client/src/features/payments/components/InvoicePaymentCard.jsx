@@ -45,7 +45,7 @@ export default function InvoicePaymentCard({ invoice, onUpdated }) {
     finally { setBusy(false); }
   }
 
-  const ready = invoice.invoiceStatus === 'ISSUED' && Number.isSafeInteger(invoice.finalTotalPaisa) && invoice.finalTotalPaisa > 0;
+  const ready = invoice.invoiceStatus === 'ISSUED' && Number.isFinite(invoice.finalTotalTaka) && invoice.finalTotalTaka > 0;
   const paid = invoice.paymentStatus === 'PAID';
   const cashPending = !paid && invoice.paymentStatus === 'PENDING' && invoice.paymentMethod === 'CASH';
   const onlinePending = !paid && invoice.paymentStatus === 'PENDING' && invoice.paymentMethod === 'SSLCOMMERZ';
@@ -68,17 +68,17 @@ export default function InvoicePaymentCard({ invoice, onUpdated }) {
       <div className="min-w-0 space-y-4">
         <div className="rounded-2xl border border-[#CFE6D7] bg-gradient-to-br from-[#E8F7EE] to-[#F7FCF8] p-5">
           <p className="!mb-2 text-xs font-extrabold uppercase tracking-wider text-[#5C8570]">Total payable</p>
-          <p className="!mb-0 !text-[36px] !font-extrabold !leading-none !tracking-tight !text-[#075940] sm:!text-[42px]">{formatTaka(invoice.finalTotalPaisa)}</p>
+          <p className="!mb-0 !text-[36px] !font-extrabold !leading-none !tracking-tight !text-[#075940] sm:!text-[42px]">{formatTaka(invoice.finalTotalTaka)}</p>
           {invoice.destinationName && <p className="!mb-0 !mt-3 !text-sm !text-[#597667]">To {invoice.destinationName}</p>}
         </div>
         <div className="rounded-2xl border border-[#E3EBE4] bg-white p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#244638]"><FileText size={17} className="text-[#0B755C]"/>Fare breakdown</div>
           <div className="space-y-3">
             {(invoice.lineItems || []).map((item, index) => <div key={`${item.code}-${index}`} className="flex items-start justify-between gap-4 text-sm">
-              <span className="text-[#687E70]">{item.description}</span><b className="shrink-0 font-extrabold text-[#244B3C]">{formatTaka(item.totalAmountPaisa)}</b>
+              <span className="text-[#687E70]">{item.description}</span><b className="shrink-0 font-extrabold text-[#244B3C]">{formatTaka(item.totalAmountTaka)}</b>
             </div>)}
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-[#E6EEE7] pt-3 text-sm font-extrabold text-[#173E2F]"><span>Total</span><span>{formatTaka(invoice.finalTotalPaisa)}</span></div>
+          <div className="mt-4 flex items-center justify-between border-t border-[#E6EEE7] pt-3 text-sm font-extrabold text-[#173E2F]"><span>Total</span><span>{formatTaka(invoice.finalTotalTaka)}</span></div>
         </div>
         <p className="!mb-0 !text-xs !leading-5 !text-[#788D7F]">{invoice.distanceMeters != null
           ? `Fare based on the accepted platform quote for ${(invoice.distanceMeters / 1000).toFixed(1)} km. ` : ''}
@@ -95,7 +95,7 @@ export default function InvoicePaymentCard({ invoice, onUpdated }) {
         : cashPending ? <div className="flex h-full flex-col rounded-2xl border border-[#F0DDAE] bg-[#FFFBF0] p-5">
           <span className="mb-4 grid size-12 place-items-center rounded-xl bg-[#FFF0C7] text-[#9B7129]"><Banknote size={24}/></span>
           <h3 className="!mb-2 !text-lg !font-extrabold !text-[#735421]">Cash payment selected</h3>
-          <p className="!mb-0 !text-sm !leading-6 !text-[#826C47]">Please pay {formatTaka(invoice.finalTotalPaisa)} directly to the driver. Your invoice will show Paid once the driver confirms receiving the cash.</p>
+          <p className="!mb-0 !text-sm !leading-6 !text-[#826C47]">Please pay {formatTaka(invoice.finalTotalTaka)} directly to the driver. Your invoice will show Paid once the driver confirms receiving the cash.</p>
         </div>
         : onlinePending ? <div className="flex h-full flex-col rounded-2xl border border-[#CCE4F2] bg-[#F0F8FE] p-5">
           <span className="mb-4 grid size-12 place-items-center rounded-xl bg-[#DDEFFA] text-[#2F6E99]"><CreditCard size={24}/></span>

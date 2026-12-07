@@ -9,7 +9,7 @@ export const Payment = model('Payment', {
   providerId: ref('Provider'),
   method: enumeration('CASH SSLCOMMERZ', 'CASH'),
   status: enumeration('INITIATED AWAITING_CASH PAID FAILED CANCELLED REFUNDED', 'INITIATED'),
-  amountPaisa: { type: Number, required: true, min: 1 },
+  amountTaka: { type: Number, required: true, min: 1 },
   currency: enumeration('BDT', 'BDT'),
   transactionId: { type: String, required: true, unique: true },
   gatewaySessionKey: String,

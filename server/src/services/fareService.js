@@ -15,12 +15,22 @@ async function activePolicy(ambulanceType) {
     ambulanceType,
     active: true,
     effectiveFrom: { $lte: new Date() },
-    $or: [{ effectiveTo: null }, { effectiveTo: { $exists: false } }, { effectiveTo: { $gt: new Date() } }],
-  }).sort({ effectiveFrom: -1, version: -1 }).lean();
+    $or: [
+      { effectiveTo: null },
+      { effectiveTo: { $exists: false } },
+      { effectiveTo: { $gt: new Date() } },
+    ],
+  })
+    .sort({ effectiveFrom: -1, version: -1 })
+    .lean();
 }
 
 async function nearestHospital(incidentLocation) {
-  if (!incidentLocation?.coordinates || incidentLocation.coordinates.length !== 2) return null;
+  if (
+    !incidentLocation?.coordinates ||
+    incidentLocation.coordinates.length !== 2
+  )
+    return null;
   return Hospital.findOne({
     location: {
       $near: {
@@ -29,22 +39,36 @@ async function nearestHospital(incidentLocation) {
       },
     },
     name: { $type: 'string', $ne: '' },
-  }).select('name address location verificationState').lean();
+  })
+    .select('name address location verificationState')
+    .lean();
 }
 
 function normalizeDestination(destination, incidentLocation) {
   if (destination?.lat != null && destination?.lng != null) {
     const lat = Number(destination.lat);
     const lng = Number(destination.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
-      lat < 20.5 || lat > 26.7 || lng < 88 || lng > 92.7) return null;
-    const destinationType = destination.destinationType || (
-      destination.source === 'driver_entered' ? 'MANUAL_HOSPITAL' : 'SELECTED_HOSPITAL'
-    );
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 20.5 ||
+      lat > 26.7 ||
+      lng < 88 ||
+      lng > 92.7
+    )
+      return null;
+    const destinationType =
+      destination.destinationType ||
+      (destination.source === 'driver_entered'
+        ? 'MANUAL_HOSPITAL'
+        : 'SELECTED_HOSPITAL');
     return {
       destinationType,
       destinationHospitalId: destination.hospitalId || destination._id || null,
-      destinationName: String(destination.name || 'Selected hospital').slice(0, 160),
+      destinationName: String(destination.name || 'Selected hospital').slice(
+        0,
+        160,
+      ),
       destinationAddress: String(destination.address || '').slice(0, 240),
       destinationLocation: { type: 'Point', coordinates: [lng, lat] },
       lat,
@@ -58,7 +82,7 @@ function normalizeDestination(destination, incidentLocation) {
 
 /**
  * Build a server-side estimated fare snapshot for a driver/ambulance offer.
- * Pricing is platform-controlled and stored in integer paisa.
+ * Pricing is platform-controlled and stored as BDT Taka amounts (two decimal places).
  * If no hospital is supplied, the nearest listed hospital is used as an estimate only.
  */
 export async function buildFareQuoteSnapshot({
@@ -71,7 +95,10 @@ export async function buildFareQuoteSnapshot({
   destination = null,
   quoteReason = 'DISPATCH',
 }) {
-  if (!emergency?.incidentLocation?.coordinates || emergency.incidentLocation.coordinates.length !== 2) {
+  if (
+    !emergency?.incidentLocation?.coordinates ||
+    emergency.incidentLocation.coordinates.length !== 2
+  ) {
     return null;
   }
 
@@ -81,11 +108,18 @@ export async function buildFareQuoteSnapshot({
   let resolved = normalizeDestination(destination, emergency.incidentLocation);
   if (!resolved) {
     const hospital = await nearestHospital(emergency.incidentLocation);
-    if (!hospital?.location?.coordinates || hospital.location.coordinates.length !== 2) return null;
+    if (
+      !hospital?.location?.coordinates ||
+      hospital.location.coordinates.length !== 2
+    )
+      return null;
     resolved = {
       destinationType: 'NEAREST_HOSPITAL',
       destinationHospitalId: hospital._id,
-      destinationName: String(hospital.name || 'Nearest listed hospital').slice(0, 160),
+      destinationName: String(hospital.name || 'Nearest listed hospital').slice(
+        0,
+        160,
+      ),
       destinationAddress: String(hospital.address || '').slice(0, 240),
       destinationLocation: hospital.location,
       lat: hospital.location.coordinates[1],
@@ -94,22 +128,27 @@ export async function buildFareQuoteSnapshot({
   }
 
   const origin = latLng(emergency.incidentLocation);
-  const route = await roadRoute(origin, { lat: resolved.lat, lng: resolved.lng });
+  const route = await roadRoute(origin, {
+    lat: resolved.lat,
+    lng: resolved.lng,
+  });
   if (!route || !Number.isFinite(route.distanceMeters)) return null;
 
   const distanceMeters = Math.max(0, Math.round(route.distanceMeters));
   // Any partial kilometre is charged as one billable kilometre.
   const amounts = calculateFareAmounts({
     distanceMeters,
-    baseFarePaisa: policy.baseFarePaisa,
-    perKmPaisa: policy.perKmPaisa,
-    minimumFarePaisa: policy.minimumFarePaisa,
+    baseFareTaka: policy.baseFareTaka,
+    perKmTaka: policy.perKmTaka,
+    minimumFareTaka: policy.minimumFareTaka,
     commissionRateBps: policy.commissionRateBps,
   });
-  const distanceSource = route.source === 'osrm-road' ? 'road_route' : 'straight_line';
-  const quoteNote = distanceSource === 'road_route'
-    ? `Estimated from the patient location to ${resolved.destinationName} using a road route. Hospital acceptance is not verified. Any configured waiting charge is calculated after the driver arrives; tolls and taxes are excluded.`
-    : `Approximate estimate to ${resolved.destinationName}. Road routing was unavailable, so straight-line distance was used. Hospital acceptance is not verified. The final fare may change after the trip distance and destination are confirmed.`;
+  const distanceSource =
+    route.source === 'osrm-road' ? 'road_route' : 'straight_line';
+  const quoteNote =
+    distanceSource === 'road_route'
+      ? `Estimated from the patient location to ${resolved.destinationName} using a road route. Hospital acceptance is not verified. Any configured waiting charge is calculated after the driver arrives; tolls and taxes are excluded.`
+      : `Approximate estimate to ${resolved.destinationName}. Road routing was unavailable, so straight-line distance was used. Hospital acceptance is not verified. The final fare may change after the trip distance and destination are confirmed.`;
 
   return {
     emergencyId: idOf(emergency),
@@ -129,15 +168,15 @@ export async function buildFareQuoteSnapshot({
     distanceMeters,
     billableKilometers: amounts.billableKilometers,
     distanceSource,
-    baseFarePaisa: policy.baseFarePaisa,
-    perKmPaisa: policy.perKmPaisa,
-    waitingPerMinutePaisa: policy.waitingPerMinutePaisa || 0,
-    distanceChargePaisa: amounts.distanceChargePaisa,
-    minimumFarePaisa: policy.minimumFarePaisa,
-    estimatedTotalPaisa: amounts.estimatedTotalPaisa,
+    baseFareTaka: policy.baseFareTaka,
+    perKmTaka: policy.perKmTaka,
+    waitingPerMinuteTaka: policy.waitingPerMinuteTaka || 0,
+    distanceChargeTaka: amounts.distanceChargeTaka,
+    minimumFareTaka: policy.minimumFareTaka,
+    estimatedTotalTaka: amounts.estimatedTotalTaka,
     commissionRateBps: policy.commissionRateBps,
-    estimatedCommissionPaisa: amounts.estimatedCommissionPaisa,
-    estimatedProviderNetPaisa: amounts.estimatedProviderNetPaisa,
+    estimatedCommissionTaka: amounts.estimatedCommissionTaka,
+    estimatedProviderNetTaka: amounts.estimatedProviderNetTaka,
     minimumFareApplied: amounts.minimumFareApplied,
     quoteNote,
     quotedAt: new Date(),
@@ -156,10 +195,10 @@ export function customerFareQuote(quote) {
     distanceMeters: quote.distanceMeters,
     billableKilometers: quote.billableKilometers,
     distanceSource: quote.distanceSource,
-    baseFarePaisa: quote.baseFarePaisa,
-    distanceChargePaisa: quote.distanceChargePaisa,
-    minimumFarePaisa: quote.minimumFarePaisa,
-    estimatedTotalPaisa: quote.estimatedTotalPaisa,
+    baseFareTaka: quote.baseFareTaka,
+    distanceChargeTaka: quote.distanceChargeTaka,
+    minimumFareTaka: quote.minimumFareTaka,
+    estimatedTotalTaka: quote.estimatedTotalTaka,
     minimumFareApplied: Boolean(quote.minimumFareApplied),
     quoteNote: quote.quoteNote || '',
     quotedAt: quote.quotedAt || quote.createdAt,
@@ -172,8 +211,7 @@ export function providerFareQuote(quote) {
   return {
     ...customerView,
     commissionRateBps: quote.commissionRateBps,
-    estimatedCommissionPaisa: quote.estimatedCommissionPaisa,
-    estimatedProviderNetPaisa: quote.estimatedProviderNetPaisa,
+    estimatedCommissionTaka: quote.estimatedCommissionTaka,
+    estimatedProviderNetTaka: quote.estimatedProviderNetTaka,
   };
 }
-

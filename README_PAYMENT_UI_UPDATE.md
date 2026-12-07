@@ -1,3 +1,5 @@
+> **Important for the updated Taka-only source:** This historical UI design note predates the monetary-field refactor. Follow `README_TAKA_MIGRATION.md` for current database and API migration instructions. Do not apply older frontend-only payment patches on top of the new source.
+
 # RapidRescue — Payment UI refresh (5 December 2026)
 
 This UI update was made against the user's latest uploaded `Rapid-Rescue-main(1).zip`, with the previously supplied `RapidRescue_Driver_Completion_Payment_Sandbox_Patch.zip` applied first. Backend payment APIs remain unchanged.

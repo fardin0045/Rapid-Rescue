@@ -8,6 +8,7 @@
     "seed:hospitals": "node --env-file-if-exists=../.env src/seeds/importHospitals.js",
     "seed:pricing": "node --env-file-if-exists=../.env src/seeds/seedFarePolicies.js",
     "seed:admin": "node --env-file-if-exists=../.env src/seeds/seedAdmin.js",
+    "migrate:taka": "node --env-file-if-exists=../.env src/scripts/migrateMoneyToTaka.js",
     "backfill:invoices": "node --env-file-if-exists=../.env src/seeds/backfillInvoices.js"
   },
   "dependencies": {
