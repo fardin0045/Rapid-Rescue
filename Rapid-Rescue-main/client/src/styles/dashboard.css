@@ -1,0 +1,29 @@
+/* Small scoped bridge between the legacy global stylesheet and Tailwind UI. */
+.rr-workbench { --rr-forest: #173A31; --rr-main: #0B7461; --rr-gold: #B08A46; background: #F6F9F6; color: #173A31; }
+.rr-workbench .workspace { min-width: 0; background: #F6F9F6; }
+.rr-workbench .main { max-width: 1700px; width: 100%; margin: 0 auto; padding: clamp(18px,2.4vw,36px); }
+.rr-workbench .sidebar { border-right: 1px solid #E0EAE3; background: #fff; }
+.rr-workbench .sidebar nav a { border-radius: 12px; margin-bottom: 5px; color: #597168; }
+.rr-workbench .sidebar nav a:hover { background: #F1F8F3; color: #096D5A; }
+.rr-workbench .sidebar nav a.active { background: #E4F5ED; border-left-color: #0B7461; color: #075B4E; font-weight: 800; }
+.rr-workbench .nav-label, .rr-workbench .tiny-label { color: #9E814D; letter-spacing: .13em; font-weight: 800; }
+.rr-workbench .workspace-header { background: #fff; border-bottom: 1px solid #E2EBE5; min-height: 70px; }
+.rr-workbench .workspace > footer { background: transparent; color: #8BA096; }
+.rr-workbench .sidebar-note { background: #F5FAF6; border: 1px solid #E2EDE6; border-radius: 14px; padding: 14px; }
+.rr-workbench button:focus-visible, .rr-workbench a:focus-visible { outline-color: #B08A46; }
+.rr-workbench .map-shell { border-radius: 18px; overflow: hidden; border: 1px solid #E1EAE3; }
+.rr-workbench .leaflet-container { min-height: 320px; }
+.rr-data-table thead { background: #F5F9F6; }
+.rr-data-table th { padding: 14px 16px; color: #738A7D; border-bottom: 1px solid #E3ECE5; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+.rr-data-table td { padding: 15px 16px; border-bottom: 1px solid #EAF0EB; vertical-align: middle; color: #29463B; }
+.rr-data-table tbody tr:last-child td { border-bottom: 0; }
+.rr-data-table tbody tr:hover { background: #FBFDFB; }
+.rr-workbench .sos-glow { box-shadow: 0 16px 32px rgba(189,45,58,.15); }
+.rr-workbench .user-block { min-width: 0; }
+.rr-workbench .user-block > div { min-width: 0; overflow: hidden; }
+.rr-workbench .user-block strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+@media (max-width: 740px) {
+  .rr-workbench .main { padding: 16px 12px 28px; }
+  .rr-workbench .workspace-header { min-height: 60px; }
+  .rr-data-table td, .rr-data-table th { padding: 12px; }
+}
