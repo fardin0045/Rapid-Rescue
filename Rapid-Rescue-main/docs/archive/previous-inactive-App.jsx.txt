@@ -1,0 +1,658 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  lazy,
+  Suspense,
+} from 'react';
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
+import { io } from 'socket.io-client';
+import {
+  Activity,
+  ArrowRight,
+  ShieldCheck,
+  MapPin,
+  Radio,
+  LayoutDashboard,
+  Ambulance,
+  History,
+  Users,
+  SlidersHorizontal,
+  ClipboardList,
+  LogOut,
+  Phone,
+  Menu,
+  X,
+} from 'lucide-react';
+import UserLocation from './UserLocation';
+import { api, API, refresh } from './lib';
+import { ErrorBox, Form, Field, Loading } from './ui';
+
+//Why write this? Instead of loading all page code at once when the user first visits the site, code-splitting dynamically downloads chunks of code only when the user navigates to them.
+const Reporter = lazy(() =>
+  import('./Reporter').then((m) => ({ default: m.Reporter })),
+);
+const Incident = lazy(() =>
+  import('./Reporter').then((m) => ({ default: m.Incident })),
+);
+const HistoryPage = lazy(() =>
+  import('./Reporter').then((m) => ({ default: m.HistoryPage })),
+);
+const DriverPage = lazy(() => import('./Driver'));
+const ProviderPage = lazy(() =>
+  import('./Operations').then((m) => ({ default: m.ProviderPage })),
+);
+const AdminPage = lazy(() =>
+  import('./Operations').then((m) => ({ default: m.AdminPage })),
+);
+const HospitalsPage = lazy(() => import('./Hospitals'));
+
+//This creates a React Context to share user state (user, setUser, loading, logout, connected) across the entire app without having to pass props down manually through dozens of components.
+export const AuthContext = createContext(null);
+export const useAuth = () => useContext(AuthContext);
+
+export function Brand() {
+  return (
+    <Link to="/" className="brand">
+      <span className="brand-mark">
+        <Activity size={23} strokeWidth={2.6} />
+      </span>
+      <span>
+        Rapid<span className="brand-light">Rescue</span>
+        <small>EMERGENCY RESPONSE LAB</small>
+      </span>
+    </Link>
+  );
+}
+
+const navigation = {
+  reporter: [
+    ['/reporter', 'Request assistance', LayoutDashboard],
+    ['/reporter/history', 'My requests', History],
+  ],
+  driver: [
+    ['/driver', 'Driver console', LayoutDashboard],
+    ['/driver/history', 'Trip history', History],
+    ['/driver/profile', 'Driver profile', Users],
+  ],
+  provider: [
+    ['/provider', 'Fleet overview', LayoutDashboard],
+    ['/provider/ambulances', 'Ambulances', Ambulance],
+    ['/provider/drivers', 'Drivers', Users],
+    ['/provider/dispatches', 'Dispatch history', History],
+    ['/provider/profile', 'Organization', ShieldCheck],
+  ],
+  admin: [
+    ['/admin', 'Operations overview', LayoutDashboard],
+    ['/admin/incidents', 'Incident monitor', Radio],
+    ['/admin/drivers', 'Demo drivers', Users],
+    ['/admin/providers', 'Providers', Ambulance],
+    ['/admin/simulator', 'Simulation lab', SlidersHorizontal],
+    ['/admin/audit', 'Audit trail', ClipboardList],
+  ],
+};
+
+for (const [role, items] of Object.entries(navigation))
+  items.push([`/${role}/hospitals`, 'Hospital directory', MapPin]);
+
+function DemoStrip() {
+  return (
+    <div className="demo-strip">
+      <ShieldCheck size={14} aria-hidden="true" />
+      <span>ACADEMIC DEMO — NOT CONNECTED TO REAL AMBULANCES</span>
+      <a href="tel:999">
+        <span className="strip-long">Real emergency? </span>Call 999{' '}
+        <Phone size={13} aria-hidden="true" />
+      </a>
+    </div>
+  );
+}
+
+function Layout() {
+  const { user, logout, connected } = useAuth();
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    setOpen(false);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', close);
+    document.body.classList.add('drawer-open');
+    return () => {
+      document.removeEventListener('keydown', close);
+      document.body.classList.remove('drawer-open');
+    };
+  }, [open]);
+
+  const roleName = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <DemoStrip />
+      <div className="app-shell">
+        <div
+          className={open ? 'drawer-backdrop open' : 'drawer-backdrop'}
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+        <aside
+          id="workspace-navigation"
+          className={open ? 'sidebar open' : 'sidebar'}
+          aria-label="Workspace navigation"
+        >
+          <div className="sidebar-top">
+            <Brand />
+            <button
+              className="icon-button drawer-close"
+              onClick={() => setOpen(false)}
+              aria-label="Close navigation"
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <p className="nav-label">{user.role} workspace</p>
+          <nav>
+            {navigation[user.role].map(([path, label, Icon]) => (
+              <NavLink
+                key={path}
+                to={path}
+                end={path === `/${user.role}`}
+                onClick={() => setOpen(false)}
+              >
+                <Icon size={19} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="sidebar-note">
+            <span className="tiny-label">BUILT FOR LEARNING</span>
+            <p>Every ambulance and provider in this lab is fictional.</p>
+            <Link to="/demo">
+              How the demo works <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="user-block">
+            <span className="avatar" aria-hidden="true">
+              {user.name[0]}
+            </span>
+            <div>
+              <strong>{user.name}</strong>
+              <small>{user.role} · Demo account</small>
+            </div>
+            <button
+              className="icon-button"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={logout}
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
+        </aside>
+        <div className="workspace">
+          <header className="workspace-header">
+            <button
+              className="icon-button mobile-menu"
+              onClick={() => setOpen(!open)}
+              aria-label="Toggle navigation"
+              aria-expanded={open}
+              aria-controls="workspace-navigation"
+            >
+              <Menu />
+            </button>
+            <span className="crumb">
+              <span className="crumb-region">
+                Bangladesh <span className="slash">/</span>
+              </span>{' '}
+              <b>{roleName} workspace</b>
+            </span>
+            <span className="connection" role="status">
+              <i className={`dot ${connected ? '' : 'amber'}`} />
+              {connected ? 'Live' : 'Reconnecting'}
+              <span className="connection-detail">
+                {connected ? ' connection' : ' · REST sync active'}
+              </span>
+            </span>
+          </header>
+          <main className="main" id="main-content" tabIndex={-1}>
+            <Outlet />
+          </main>
+          <footer>
+            RapidRescue · CSC 490 practicum prototype{' '}
+            <span>All times Asia/Dhaka · No real dispatch</span>
+          </footer>
+        </div>
+      </div>
+    </>
+  );
+}
+//Why write this? Security and user isolation. If a regular user tries to navigate to an administrator URL (/admin), the Guard component intercepts them and redirects them back to their own workspace or login page.
+function Guard({ role }) {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== role) return <Navigate to={`/${user.role}`} replace />;
+  return <Layout />;
+}
+
+function PublicHome() {
+  return (
+    <>
+      <DemoStrip />
+      <main className="public">
+        <header>
+          <Brand />
+          <nav>
+            <Link to="/demo">About the simulation</Link>
+            <Link className="button primary" to="/login">
+              Open workspace <ArrowRight size={16} />
+            </Link>
+          </nav>
+        </header>
+        <section className="hero">
+          <div>
+            <p className="eyebrow">BANGLADESH · DISPATCH SIMULATION</p>
+            <h1>
+              A clear path from
+              <br />
+              request to response.
+            </h1>
+            <p className="hero-copy">
+              Explore how location-based ambulance coordination works. Report an
+              incident, connect with a fictional driver, and follow a simulated
+              journey.
+            </p>
+            <Link to="/emergency" className="button danger">
+              Request  ambulance <ArrowRight size={18} />
+            </Link>
+            <p className="muted small">
+              No real ambulance is dispatched. No hospital is contacted.
+            </p>
+            <div className="hero-facts">
+              <span>
+                <b>8</b> regional demo fleets
+              </span>
+              <span>
+                <b>4</b> connected workspaces
+              </span>
+              <span>
+                <b>1</b> shared incident timeline
+              </span>
+            </div>
+          </div>
+          <div className="journey-card">
+            <div className="journey-top">
+              <Radio size={18} />
+              <span>THE RESPONSE JOURNEY</span>
+              <span className="badge good">Simulation</span>
+            </div>
+            {[
+              [
+                '01',
+                'Locate the incident',
+                'Device location or a pin you choose',
+                MapPin,
+              ],
+              [
+                '02',
+                'Find a nearby demo driver',
+                'Fresh positions, verified demo fleet',
+                Ambulance,
+              ],
+              [
+                '03',
+                'Follow the response',
+                'Assignment, arrival, destination',
+                Activity,
+              ],
+            ].map(([n, title, desc, Icon]) => (
+              <div className="journey-step" key={n}>
+                <span>{n}</span>
+                <Icon size={22} />
+                <div>
+                  <h3>{title}</h3>
+                  <p>{desc}</p>
+                </div>
+              </div>
+            ))}
+            <div className="journey-bottom">
+              <ShieldCheck size={18} /> Designed for learning. Clearly separated
+              from real emergency services.
+            </div>
+          </div>
+        </section>
+        <section className="roles-grid">
+          {[
+            [
+              'reporter',
+              'Report & follow',
+              'Place a request and see each response milestone.',
+            ],
+            [
+              'driver',
+              'Accept & respond',
+              'Review offers and manage a simulated trip.',
+            ],
+            [
+              'provider',
+              'Coordinate a fleet',
+              'Manage demo vehicles, drivers and assignments.',
+            ],
+            [
+              'admin',
+              'Observe & test',
+              'Inspect incidents, approvals and simulation scenarios.',
+            ],
+          ].map(([role, title, description]) => (
+            <Link to={`/login?role=${role}`} className="role-card" key={role}>
+              <span className="eyebrow">{role}</span>
+              <h3>
+                {title} <ArrowRight size={17} />
+              </h3>
+              <p>{description}</p>
+            </Link>
+          ))}
+        </section>
+        <div className="real-emergency">
+          <Phone />
+          <div>
+            <h3>In a real emergency, call 999.</h3>
+            <p>
+              This academic application cannot connect you to emergency services
+              or guarantee assistance.
+            </p>
+          </div>
+          <a className="button" href="tel:999">
+            Call 999
+          </a>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function Demo() {
+  return (
+    <main className="public narrow">
+      <Brand />
+      <h1>Learn the dispatch lifecycle.</h1>
+      <p>
+        RapidRescue is an academic simulation using fictional providers, drivers
+        and vehicles across eight Bangladesh regions. Hospital locations come
+        from OpenStreetMap. Browser GPS may be real; ambulance coverage is
+        always simulated.
+      </p>
+      <ol className="guide">
+        <li>
+          Sign in as a reporter. Choose a manual pin or share device location,
+          then request a demo ambulance.
+        </li>
+        <li>
+          Use a separate browser profile for the driver account. Accept the
+          incoming offer before it expires.
+        </li>
+        <li>
+          Advance En route → Arrived → Transporting → Completed. Select a mapped
+          destination when transporting.
+        </li>
+        <li>
+          Watch the reporter map and timeline update. Simulated movement follows
+          real road geometry and is clearly labeled.
+        </li>
+        <li>
+          Use the admin simulation lab to explore decline, timeout, no-driver
+          and stale-location cases.
+        </li>
+      </ol>
+      <p>
+        Hospitals are geographic information only. Availability, equipment,
+        suitability and acceptance are unverified. Use driver controls only
+        while stationary.
+      </p>
+      <div className="button-row">
+        <Link className="button primary" to="/login">
+          Enter the demo
+        </Link>
+        <Link className="button" to="/">
+          Back home
+        </Link>
+      </div>
+      <div className="real-emergency">
+        <a href="tel:999">Actual emergency? Call 999</a>
+      </div>
+    </main>
+  );
+}
+
+const roles = ['reporter', 'driver', 'provider', 'admin'];
+
+// The seeded password is shown for local demos only; hosted builds opt in.
+const showDemoPassword =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_PASSWORD === 'true';
+
+function Login({ register = false }) {
+  const { user, setUser } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requested = params.get('role');
+  const [role, setRole] = useState(
+    roles.includes(requested) ? requested : 'reporter',
+  );
+
+  if (user) return <Navigate to={`/${user.role}`} />;
+
+  return (
+    <div className="auth-page">
+      <div className="auth-story">
+        <Brand />
+        <p className="eyebrow">THE RIGHT INFORMATION. AT THE RIGHT TIME.</p>
+        <h1>
+          One shared picture.
+          <br />
+          Every step of the response.
+        </h1>
+        <p>
+          A practical learning environment for ambulance coordination across
+          Bangladesh.
+        </p>
+        <div className="auth-disclosure">
+          <ShieldCheck />
+          <span>
+            ACADEMIC DEMO
+            <br />
+            No real ambulances or hospitals are contacted.
+          </span>
+        </div>
+        <Link to="/">← Return home</Link>
+      </div>
+      <main className="auth-form">
+        <p className="eyebrow">RAPIDRESCUE WORKSPACE</p>
+        <h1>{register ? 'Create your demo account' : 'Welcome to the lab.'}</h1>
+        <p className="muted">
+          {register
+            ? 'Reporter and provider accounts can self-register.'
+            : 'Choose a seeded role, then sign in with your demo credentials.'}
+        </p>
+        {!register && (
+          <div className="role-tabs" role="group" aria-label="Demo role">
+            {roles.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={role === r ? 'selected' : ''}
+                aria-pressed={role === r}
+                onClick={() => setRole(r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* login and registration */}
+        <Form
+          key={role}
+          submit={register ? 'Create account' : 'Sign in to workspace'}
+          onSubmit={async (data) => {
+            const u = await api(register ? '/auth/register' : '/auth/login', {
+              method: 'POST',
+              body: data,
+            });
+            setUser(u);
+            navigate(`/${u.role}`);
+          }}
+        >
+          {register && <Field label="Full name" name="name" required />}
+          <Field
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="username"
+            defaultValue={register ? '' : `${role}@rapidrescue.demo`}
+            required
+          />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete={register ? 'new-password' : 'current-password'}
+            minLength={10}
+            required
+          />
+          {register && (
+            <label>
+              Account type
+              <select name="role">
+                <option value="reporter">Reporter</option>
+                <option value="provider">
+                  Demo provider (approval required)
+                </option>
+              </select>
+            </label>
+          )}
+        </Form>
+        {!register && showDemoPassword && (
+          <div className="credential-note">
+            <b>Local demo password</b>
+            <code>RescueDemo!2026</code>
+            <small>Your administrator may override this password.</small>
+          </div>
+        )}
+        <p>
+          {register
+            ? 'Already have an account?'
+            : 'Need your own demo account?'}{' '}
+          <Link to={register ? '/login' : '/register'}>
+            {register ? 'Sign in' : 'Register'}
+          </Link>
+        </p>
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState(null),
+    [loading, setLoading] = useState(true),
+    [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    api('/auth/me')
+      .then(setUser)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const s = io(API || undefined, { withCredentials: true });
+    s.on('connect', () => {
+      setConnected(true);
+      refresh();
+    });
+    s.on('disconnect', () => setConnected(false));
+    s.onAny((event) => {
+      if (!event.startsWith('tracking:')) refresh();
+    });
+    return () => s.disconnect();
+  }, [user]);
+
+  async function logout() {
+    window.dispatchEvent(new Event('rr:location-stop'));
+    // Clear local state even if the server is unreachable; the cookie expires.
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    setUser(null);
+    setConnected(false);
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, setUser, loading, logout, connected }}>
+      <UserLocation user={user}>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/" element={<PublicHome />} />
+            <Route path="/demo" element={<Demo />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Login register />} />
+            <Route
+              path="/emergency"
+              element={<Navigate to="/reporter" replace />}
+            />
+            <Route element={<Guard role="reporter" />}>
+              <Route path="/reporter/hospitals" element={<HospitalsPage />} />
+              <Route path="/reporter" element={<Reporter />} />
+              <Route path="/reporter/history" element={<HistoryPage />} />
+              <Route path="/reporter/emergencies/:id" element={<Incident />} />
+            </Route>
+            <Route element={<Guard role="driver" />}>
+              <Route path="/driver/hospitals" element={<HospitalsPage />} />
+              <Route path="/driver/*" element={<DriverPage />} />
+            </Route>
+            <Route element={<Guard role="provider" />}>
+              <Route path="/provider/hospitals" element={<HospitalsPage />} />
+              <Route path="/provider/*" element={<ProviderPage />} />
+            </Route>
+            <Route element={<Guard role="admin" />}>
+              <Route path="/admin/hospitals" element={<HospitalsPage />} />
+              <Route path="/admin/*" element={<AdminPage />} />
+            </Route>
+            <Route
+              path="*"
+              element={
+                <main className="public narrow">
+                  <Brand />
+                  <p className="eyebrow">ERROR 404</p>
+                  <h1>Page not found</h1>
+                  <p className="muted">
+                    The page may have moved, or the link is incorrect.
+                  </p>
+                  <Link className="button primary" to="/">
+                    Return home
+                  </Link>
+                </main>
+              }
+            />
+          </Routes>
+        </Suspense>
+      </UserLocation>
+    </AuthContext.Provider>
+  );
+}
