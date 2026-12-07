@@ -10,12 +10,14 @@ import ProviderOverview from '../components/ProviderOverview';
 import ProviderTrips from '../components/ProviderTrips';
 import ProviderSettings from '../components/ProviderSettings';
 import ProviderFinance from '../components/ProviderFinance';
+import ProviderPayroll from '../components/ProviderPayroll';
 
 const pages = {
   overview: ['Your fleet at a glance', 'See how many ambulances and drivers are ready to respond.'],
   ambulances: ['Manage ambulances', 'Register vehicles and keep their readiness up to date.'],
   drivers: ['Manage drivers', 'Register new drivers and assign them to ambulances.'],
   dispatches: ['Response history', 'Review your fleet’s emergency responses.'],
+  payroll: ['Driver payroll', 'Manage fixed monthly salaries and record provider-paid wages.'],
   finance: ['Financial overview', 'Review paid invoices, provider earnings and settlement balances.'],
   profile: ['Service profile', 'Keep your organization contact details up to date.'],
 };
@@ -61,6 +63,7 @@ export default function ProviderDashboard({ user, onLogout }) {
       {tab === 'drivers' && <DriverManager/>}
       {tab === 'dispatches' && <ProviderTrips/>}
       {tab === 'finance' && <ProviderFinance/>}
+      {tab === 'payroll' && <ProviderPayroll/>}
       {tab === 'profile' && <ProviderSettings provider={provider} onSaved={setProvider}/>}
     </div>}
   </WorkspaceShell>;

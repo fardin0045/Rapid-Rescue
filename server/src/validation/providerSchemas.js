@@ -27,8 +27,10 @@ export const driverRegistrationSchema = z.object({
   licenseNumber: z.string().trim().min(4).max(40),
   district: z.string().trim().min(2).max(80),
   ambulanceId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Choose an ambulance'),
+  monthlySalaryTaka: z.number().int().min(0).max(10000000).default(0),
 }).strict();
 
 export const reassignmentSchema = z.object({
   ambulanceId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Choose an ambulance'),
+  monthlySalaryTaka: z.number().int().min(0).max(10000000).default(0),
 }).strict();

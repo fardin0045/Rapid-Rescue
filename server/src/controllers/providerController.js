@@ -35,6 +35,7 @@ function driverView(driver) {
   return {
     _id: driver._id,
     name: driver.name,
+    monthlySalaryTaka: driver.monthlySalaryTaka ?? 0,
     email: driver.userId?.email || '',
     phone: driver.phone || '',
     licenseNumber: driver.licenseNumber || '',
@@ -297,6 +298,7 @@ export async function addMyDriver(req, res, next) {
             providerId: provider._id,
             ambulanceId: ambulance._id,
             name: input.name,
+            monthlySalaryTaka: input.monthlySalaryTaka,
             phone: input.phone,
             licenseNumber: input.licenseNumber.toUpperCase(),
             district: input.district,

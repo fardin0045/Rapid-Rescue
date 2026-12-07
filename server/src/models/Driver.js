@@ -7,6 +7,7 @@ export const Driver = model(
     providerId: ref('Provider'),
     ambulanceId: { ...ref('Ambulance'), unique: true },
     name: { type: String, required: true, trim: true },
+    monthlySalaryTaka: { type: Number, default: 0, min: 0 },
     district: { type: String, trim: true },
     phone: { type: String, trim: true },
     licenseNumber: { type: String, trim: true },

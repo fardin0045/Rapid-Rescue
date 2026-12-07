@@ -6,7 +6,7 @@ import {
   fieldClass, outlineButton, primaryButton, tableClass, tableWrap,
 } from '../../../components/dashboard/Primitives';
 
-const EMPTY = { name: '', email: '', temporaryPassword: '', phone: '', licenseNumber: '', district: '', ambulanceId: '' };
+const EMPTY = { monthlySalaryTaka: '', name: '', email: '', temporaryPassword: '', phone: '', licenseNumber: '', district: '', ambulanceId: '' };
 export default function DriverManager() {
   const [form, setForm] = useState(EMPTY);
   const [drivers, setDrivers] = useState([]);
@@ -33,7 +33,7 @@ export default function DriverManager() {
     event.preventDefault(); if (saving) return;
     setSaving(true); setError(''); setMessage('');
     try {
-      const created = await api('/providers/me/drivers', { method: 'POST', body: form });
+      const created = await api('/providers/me/drivers', { method: 'POST', body: {...form, monthlySalaryTaka: Number(form.monthlySalaryTaka || 0)} });
       setDrivers(p => [created,...p]); setForm(EMPTY);
       setMessage('Driver registered. Approval is required before they can respond.');
     } catch (err) { setError(err.message); } finally { setSaving(false); }
@@ -107,6 +107,9 @@ export default function DriverManager() {
             <select required className={`${fieldClass} !mt-2`} value={form.ambulanceId} onChange={e => update('ambulanceId',e.target.value)}>
               <option value="">Choose an ambulance</option>{unassigned.map(v => <option key={v._id} value={v._id}>{v.vehicleCode}</option>)}
             </select>
+          </label>
+          <label className="block text-xs font-bold text-[#456456]">Fixed monthly salary (BDT)
+            <input className={`${fieldClass} !mt-2`} type="number" min="0" max="10000000" step="1" required value={form.monthlySalaryTaka} onChange={e => update('monthlySalaryTaka', e.target.value)} placeholder="e.g. 20000"/>
           </label>
           <label className="block text-xs font-bold text-[#456456]">Temporary password
             <input className={`${fieldClass} !mt-2`} type="password" autoComplete="new-password" required minLength={10} maxLength={100}

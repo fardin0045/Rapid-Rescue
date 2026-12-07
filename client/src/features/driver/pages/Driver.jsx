@@ -8,16 +8,18 @@ import useDriverGps from '../hooks/useDriverGps';
 import DriverConsole from './DriverConsole';
 import DriverHistory from './DriverHistory';
 import DriverProfile from './DriverProfile';
+import DriverSalary from './DriverSalary';
 
 const titles = {
   console: ['My response dashboard', 'Manage availability, incoming emergencies, and the journey.'],
   history: ['My trips', 'Review your emergency responses and completed journeys.'],
+  salary: ['My salary', 'Review monthly salary and confirm payments received.'],
   profile: ['My driver profile', 'Your assigned vehicle, approval, and location information.'],
 };
 
 export default function DriverPage({ user, onLogout }) {
   const [params] = useSearchParams();
-  const tab = ['console', 'history', 'profile'].includes(params.get('tab')) ? params.get('tab') : 'console';
+  const tab = ['console', 'history', 'profile', 'salary'].includes(params.get('tab')) ? params.get('tab') : 'console';
   const [driver, setDriver] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -111,7 +113,8 @@ export default function DriverPage({ user, onLogout }) {
         onPaymentUpdated={() => refresh(true)}
         onHospitalSaved={() => { refresh(true); window.dispatchEvent(new Event('rr:route-change')); }}/>} 
       {tab === 'history' && <DriverHistory assignments={assignments} onRefresh={() => refresh(true)}/>} 
-      {tab === 'profile' && <DriverProfile driver={driver} user={user} gps={gps}/>} 
+      {tab === 'profile' && <DriverProfile driver={driver} user={user} gps={gps}/>}
+      {tab === 'salary' && <DriverSalary/>} 
     </>}
   </WorkspaceShell>;
 }

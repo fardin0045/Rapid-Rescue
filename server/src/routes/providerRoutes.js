@@ -14,6 +14,8 @@ import {
   getMyFinance,
 } from '../controllers/providerController.js';
 
+import { providerPayroll, createPayroll, recordSalaryPayment, setDriverSalary } from '../controllers/payrollController.js';
+
 const router = Router();
 router.use(auth, roles('provider'));
 router.get('/me', getMyProvider);
@@ -27,4 +29,8 @@ router.post('/me/drivers', addMyDriver);
 router.patch('/me/drivers/:driverId/ambulance', assignDriverAmbulance);
 router.get('/me/assignments', getProviderAssignments);
 router.get('/me/finance', getMyFinance);
+router.get('/me/payroll', providerPayroll);
+router.patch('/me/drivers/:driverId/salary', setDriverSalary);
+router.post('/me/drivers/:driverId/payroll', createPayroll);
+router.post('/me/drivers/:driverId/payroll/:month/payments', recordSalaryPayment);
 export default router;

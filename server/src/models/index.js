@@ -3,6 +3,7 @@ export { Session } from './Session.js';
 export { Provider } from './Provider.js';
 export { Ambulance } from './Ambulance.js';
 export { Driver } from './Driver.js';
+export { DriverPayroll } from './DriverPayroll.js';
 export { Emergency, states } from './Emergency.js';
 export { DispatchOffer } from './DispatchOffer.js';
 export { Assignment } from './Assignment.js';

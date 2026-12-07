@@ -33,12 +33,14 @@ const navigation = {
     { tab: 'drivers', label: 'Drivers', Icon: Users },
     { tab: 'dispatches', label: 'Response history', Icon: ClipboardList },
     { tab: 'finance', label: 'Finances', Icon: Wallet },
+    { tab: 'payroll', label: 'Driver payroll', Icon: Wallet },
     { tab: 'profile', label: 'Service profile', Icon: Building2 },
   ],
   driver: [
     { tab: 'console', label: 'My dashboard', Icon: LayoutDashboard },
     { tab: 'history', label: 'Trip history', Icon: History },
     { tab: 'profile', label: 'My profile', Icon: Users },
+    { tab: 'salary', label: 'My salary', Icon: Wallet },
   ],
   admin: [
     { tab: 'overview', label: 'Overview', Icon: LayoutDashboard },
