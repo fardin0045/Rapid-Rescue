@@ -4,7 +4,7 @@ import { api } from '../../../services/api';
 import { Feedback, StatePill, Surface, SurfaceHeader, fieldClass, primaryButton } from '../../../components/dashboard/Primitives';
 
 export default function ProviderSettings({ provider, onSaved }) {
-  const [form, setForm] = useState({ name: provider.name || '', district: provider.district || '', contact: provider.contact || '' });
+  const [form, setForm] = useState({ name: provider.name || '', district: provider.district || '', contact: provider.contact || '', payoutMethod: provider.payoutMethod || '', payoutAccountName: provider.payoutAccountName || '', payoutAccountNumber: provider.payoutAccountNumber || '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -30,6 +30,13 @@ export default function ProviderSettings({ provider, onSaved }) {
           <label className="block text-sm font-bold text-[#456456]">Contact phone
             <input className={`${fieldClass} !mt-2`} required minLength={7} maxLength={30} type="tel" value={form.contact} placeholder="01XXXXXXXXX" onChange={e => setForm(p => ({ ...p,contact:e.target.value }))}/>
           </label>
+        </div>
+        <div className="rounded-xl border border-[#D7EBDB] p-4 space-y-3">
+          <h3 className="text-sm font-bold text-[#254B3D]">Payout account for RapidRescue settlements</h3>
+          <p className="text-xs text-[#73877A]">Admin will use this information when transferring your online-trip earnings. Do not enter a PIN, password, or OTP.</p>
+          <label className="block text-sm">Payout method<select className={`${fieldClass} !mt-2`} value={form.payoutMethod} onChange={e=>setForm(o=>({...o,payoutMethod:e.target.value}))}><option value="">Not set</option><option value="BKASH">bKash</option><option value="BANK">Bank account</option></select></label>
+          <label className="block text-sm">Account holder name<input className={`${fieldClass} !mt-2`} maxLength={120} value={form.payoutAccountName} onChange={e=>setForm(o=>({...o,payoutAccountName:e.target.value}))}/></label>
+          <label className="block text-sm">Account number / bKash number<input className={`${fieldClass} !mt-2`} maxLength={80} value={form.payoutAccountNumber} onChange={e=>setForm(o=>({...o,payoutAccountNumber:e.target.value}))}/></label>
         </div>
         <button className={primaryButton} type="submit" disabled={saving}><Save size={17}/>{saving ? 'Saving…' : 'Save changes'}</button>
       </form>

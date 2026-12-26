@@ -14,6 +14,7 @@ import {
   AdminAuditLog,
 } from '../models/index.js';
 import { check } from '../services/domain.js';
+import { ledgerView } from '../services/settlementService.js';
 import { notifyUser } from '../sockets/realtime.js';
 import {
   isValidTaka,
@@ -436,7 +437,7 @@ export async function listInvoices(req, res, next) {
       .sort({ createdAt: -1 })
       .limit(500)
       .populate('reporterId', 'name email')
-      .populate('providerId', 'name')
+      .populate('providerId', 'name payoutMethod payoutAccountName payoutAccountNumber')
       .populate('driverId', 'name')
       .lean();
     res.json(
@@ -557,17 +558,24 @@ export async function listPayments(req, res, next) {
 
 export async function listLedger(req, res, next) {
   try {
-    const rows = await ProviderLedger.find()
-      .sort({ createdAt: -1 })
-      .limit(500)
-      .populate('providerId', 'name')
+    const query = query => query.sort({ createdAt: -1 })
+      .populate('providerId', 'name payoutMethod payoutAccountName payoutAccountNumber')
       .populate('invoiceId', 'invoiceNumber')
-      .populate('paymentId', 'method transactionId')
-      .lean();
+      .populate('paymentId', 'method transactionId').lean();
+    const [recent, open] = await Promise.all([
+      query(ProviderLedger.find().limit(500)),
+      query(ProviderLedger.find({ settlementStatus: 'OPEN' })),
+    ]);
+    const rows = Array.from(new Map([...open, ...recent].map(row => [String(row._id), row])).values())
+      .sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
     res.json(
       rows.map((l) => ({
+        ...ledgerView(l),
         _id: l._id,
         provider: l.providerId?.name || 'Provider',
+        payoutMethod: l.providerId?.payoutMethod || '',
+        payoutAccountName: l.providerId?.payoutAccountName || '',
+        payoutAccountNumber: l.providerId?.payoutAccountNumber || '',
         invoiceNumber: l.invoiceId?.invoiceNumber || '',
         collectionMethod: l.collectionMethod,
         settlementDirection: l.settlementDirection,

@@ -14,6 +14,7 @@ import {
   getMyFinance,
 } from '../controllers/providerController.js';
 
+import { submitCommission, listMyTransfers } from '../services/settlementService.js';
 import { providerPayroll, createPayroll, recordSalaryPayment, setDriverSalary } from '../controllers/payrollController.js';
 
 const router = Router();
@@ -29,6 +30,8 @@ router.post('/me/drivers', addMyDriver);
 router.patch('/me/drivers/:driverId/ambulance', assignDriverAmbulance);
 router.get('/me/assignments', getProviderAssignments);
 router.get('/me/finance', getMyFinance);
+router.get('/me/settlements', listMyTransfers);
+router.post('/me/settlements/commission', submitCommission);
 router.get('/me/payroll', providerPayroll);
 router.patch('/me/drivers/:driverId/salary', setDriverSalary);
 router.post('/me/drivers/:driverId/payroll', createPayroll);

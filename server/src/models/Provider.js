@@ -11,6 +11,9 @@ export const Provider = model('Provider', {
   },
   district: String,
   contact: String,
+  payoutMethod: { type: String, enum: ['', 'BANK', 'BKASH'], default: '' },
+  payoutAccountName: { type: String, default: '', maxlength: 120 },
+  payoutAccountNumber: { type: String, default: '', maxlength: 80 },
   demo: {
     type: Boolean,
     default: true,

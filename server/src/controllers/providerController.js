@@ -10,6 +10,7 @@ import {
   ProviderLedger,
 } from '../models/index.js';
 import { check } from '../services/domain.js';
+import { ledgerView } from '../services/settlementService.js';
 import { providerFareQuote } from '../services/fareService.js';
 import { invoiceView } from '../services/invoiceService.js';
 import {
@@ -67,6 +68,9 @@ export async function getMyProvider(req, res, next) {
       status: provider.status,
       district: provider.district || '',
       contact: provider.contact || '',
+      payoutMethod: provider.payoutMethod || '',
+      payoutAccountName: provider.payoutAccountName || '',
+      payoutAccountNumber: provider.payoutAccountNumber || '',
       createdAt: provider.createdAt,
     });
   } catch (error) {
@@ -91,6 +95,9 @@ export async function updateMyProvider(req, res, next) {
       status: updated.status,
       district: updated.district,
       contact: updated.contact,
+      payoutMethod: updated.payoutMethod || '',
+      payoutAccountName: updated.payoutAccountName || '',
+      payoutAccountNumber: updated.payoutAccountNumber || '',
       createdAt: updated.createdAt,
     });
   } catch (error) {
@@ -432,7 +439,7 @@ export async function getMyFinance(req, res, next) {
   try {
     const provider = await getProvider(req.user._id);
     requireApproved(provider);
-    const [invoices, ledger, paidTotals] = await Promise.all([
+    const [invoices, recentLedger, openLedger, paidTotals] = await Promise.all([
       Invoice.find({ providerId: provider._id })
         .sort({ createdAt: -1 })
         .limit(150)
@@ -440,6 +447,10 @@ export async function getMyFinance(req, res, next) {
       ProviderLedger.find({ providerId: provider._id })
         .sort({ createdAt: -1 })
         .limit(150)
+        .populate('invoiceId', 'invoiceNumber')
+        .lean(),
+      ProviderLedger.find({ providerId: provider._id, settlementStatus: 'OPEN' })
+        .sort({ createdAt: -1 })
         .populate('invoiceId', 'invoiceNumber')
         .lean(),
       Invoice.aggregate([
@@ -454,7 +465,11 @@ export async function getMyFinance(req, res, next) {
         },
       ]),
     ]);
+    // Include every open invoice so older dues remain payable even after 150 trips.
+    const ledger = Array.from(new Map([...openLedger, ...recentLedger].map(row => [String(row._id), row])).values())
+      .sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
     const rows = ledger.map((item) => ({
+      ...ledgerView(item),
       _id: item._id,
       invoiceNumber: item.invoiceId?.invoiceNumber || '',
       collectionMethod: item.collectionMethod,
@@ -472,22 +487,17 @@ export async function getMyFinance(req, res, next) {
       commissionTaka: 0,
     };
     res.json({
+      commissionPaymentDestinations: { bkash: process.env.PLATFORM_COMMISSION_BKASH || '', bank: process.env.PLATFORM_COMMISSION_BANK || '' },
       totals: {
         ...totals,
-        commissionDueTaka: rows
-          .filter(
-            (r) =>
-              r.settlementStatus === 'OPEN' &&
-              r.settlementDirection === 'PROVIDER_OWES_PLATFORM',
-          )
-          .reduce((sum, r) => sum + r.platformCommissionTaka, 0),
-        payoutDueTaka: rows
-          .filter(
-            (r) =>
-              r.settlementStatus === 'OPEN' &&
-              r.settlementDirection === 'PLATFORM_OWES_PROVIDER',
-          )
-          .reduce((sum, r) => sum + r.providerNetTaka, 0),
+        commissionDueTaka: (await ProviderLedger.aggregate([
+          { $match: { providerId: provider._id, settlementDirection: 'PROVIDER_OWES_PLATFORM', settlementStatus: 'OPEN' } },
+          { $group: { _id: null, total: { $sum: { $subtract: [{ $round: [{ $multiply: ['$platformCommissionTaka', 100] }, 0] }, { $ifNull: ['$settledUnits', 0] }] } } } },
+        ]))[0]?.total / 100 || 0,
+        payoutDueTaka: (await ProviderLedger.aggregate([
+          { $match: { providerId: provider._id, settlementDirection: 'PLATFORM_OWES_PROVIDER', settlementStatus: 'OPEN' } },
+          { $group: { _id: null, total: { $sum: { $subtract: [{ $round: [{ $multiply: ['$providerNetTaka', 100] }, 0] }, { $ifNull: ['$settledUnits', 0] }] } } } },
+        ]))[0]?.total / 100 || 0,
       },
       invoices: invoices.map((i) => ({
         invoiceNumber: i.invoiceNumber,

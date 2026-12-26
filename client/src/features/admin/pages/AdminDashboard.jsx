@@ -110,6 +110,7 @@ export default function AdminDashboard({ user, onLogout }) {
   const [busyId, setBusyId] = useState('');
   const [reviewAmounts, setReviewAmounts] = useState({});
   const [settlementRefs, setSettlementRefs] = useState({});
+  const [payoutForms, setPayoutForms] = useState({});
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -126,12 +127,13 @@ export default function AdminDashboard({ user, onLogout }) {
       else if (tab === 'pricing') result = await api('/admin/pricing');
       else if (tab === 'audit') result = await api('/admin/audit');
       else {
-        const [invoices, payments, ledger] = await Promise.all([
+        const [invoices, payments, ledger, settlements] = await Promise.all([
           api('/admin/invoices'),
           api('/admin/payments'),
           api('/admin/ledger'),
+          api('/admin/settlements'),
         ]);
-        result = { invoices, payments, ledger };
+        result = { invoices, payments, ledger, settlements };
       }
       setData(result);
       setDataTab(tab);
@@ -212,21 +214,19 @@ export default function AdminDashboard({ user, onLogout }) {
       'Reviewed invoice issued and is ready for payment.',
     );
   }
-  async function settle(id) {
-    const reference = String(settlementRefs[id] || '').trim();
-    if (reference.length < 2) {
-      setError('Enter a bank transfer or commission receipt reference.');
-      return;
-    }
-    await perform(
-      id,
-      () =>
-        api(`/admin/ledger/${id}/settle`, {
-          method: 'PATCH',
-          body: { reference },
-        }),
-      'Settlement recorded successfully.',
-    );
+  async function reviewSettlement(id, decision) {
+    if (decision === 'CONFIRM' && !window.confirm('Have you independently verified receipt of this commission payment? Confirming reduces the provider due.')) return;
+    const note = decision === 'REJECT' ? window.prompt('Reason for rejection (required):') : '';
+    if (decision === 'REJECT' && (!note || !note.trim())) return;
+    await perform(id, ()=>api(`/admin/settlements/${id}/review`, {method:'PATCH', body:{decision, note:note || ''}}), decision==='CONFIRM'?'Commission payment verified.':'Commission claim rejected.');
+  }
+  async function payProvider(row) {
+    const form = payoutForms[row._id] || {};
+    const amountTaka = Number(form.amount || row.remainingTaka);
+    if (!Number.isFinite(amountTaka) || amountTaka<=0 || amountTaka > row.remainingTaka) { setError('Invalid payout amount.'); return; }
+    if (!form.method || !form.reference?.trim()) { setError('Enter the actual payout method and reference.'); return; }
+    if (!window.confirm(`Confirm that ${formatTaka(amountTaka)} was ALREADY transferred to this provider outside RapidRescue? This will reduce the outstanding payout.`)) return;
+    await perform(row._id, ()=>api('/admin/settlements/payouts',{method:'POST',body:{ledgerId:row._id, amountTaka, method:form.method, reference:form.reference.trim(), transferConfirmed:true}}),'Provider payout recorded.');
   }
   async function savePolicy(policy, form) {
     const payload = {
@@ -348,7 +348,10 @@ export default function AdminDashboard({ user, onLogout }) {
               settlementRefs={settlementRefs}
               setSettlementRefs={setSettlementRefs}
               onIssue={issueInvoice}
-              onSettle={settle}
+              onReview={reviewSettlement}
+              onPayProvider={payProvider}
+              payoutForms={payoutForms}
+              setPayoutForms={setPayoutForms}
             />
           )}
           {tab === 'pricing' && (
@@ -793,7 +796,10 @@ function Finance({
   settlementRefs,
   setSettlementRefs,
   onIssue,
-  onSettle,
+  onReview,
+  onPayProvider,
+  payoutForms,
+  setPayoutForms,
 }) {
   const paid = data.invoices
     .filter((i) => i.paymentStatus === 'PAID')
@@ -947,76 +953,34 @@ function Finance({
         )}
       </Surface>
       <Surface>
-        <SurfaceHeader
-          icon={ArrowUpRight}
-          title="Provider settlements"
-          subtitle="Cash means the provider owes the platform its commission. Online means the platform owes the provider its net share."
-        />
-        {!data.ledger.length ? (
-          <p className="!mb-0 text-sm text-[#728678]">
-            No paid provider ledger entries yet.
-          </p>
-        ) : (
-          <DataTable
-            headers={[
-              'Provider',
-              'Invoice',
-              'Method',
-              'Direction',
-              'Commission',
-              'Provider share',
-              'Settlement',
-              'Reference / action',
-            ]}
-          >
-            {data.ledger.map((row) => (
-              <tr key={row._id}>
-                <td>
-                  <b>{row.provider}</b>
-                </td>
-                <td>{row.invoiceNumber || '—'}</td>
-                <td>{row.collectionMethod}</td>
-                <td>
-                  {row.settlementDirection === 'PROVIDER_OWES_PLATFORM'
-                    ? 'Provider → platform'
-                    : 'Platform → provider'}
-                </td>
-                <td>{formatTaka(row.platformCommissionTaka)}</td>
-                <td>{formatTaka(row.providerNetTaka)}</td>
-                <td>
-                  <StatePill value={row.settlementStatus} />
-                </td>
-                <td>
-                  {row.settlementStatus === 'OPEN' ? (
-                    <div className="flex min-w-[210px] gap-2">
-                      <input
-                        className={fieldClass}
-                        aria-label="Settlement reference"
-                        placeholder="Bank / receipt ref"
-                        value={settlementRefs[row._id] || ''}
-                        onChange={(e) =>
-                          setSettlementRefs((old) => ({
-                            ...old,
-                            [row._id]: e.target.value,
-                          }))
-                        }
-                      />
-                      <button
-                        className={primaryButton}
-                        disabled={busyId === row._id}
-                        onClick={() => onSettle(row._id)}
-                      >
-                        Settle
-                      </button>
-                    </div>
-                  ) : (
-                    row.settlementReference || 'Settled'
-                  )}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        )}
+        <SurfaceHeader icon={ArrowUpRight} title="Commission remittances awaiting verification" subtitle="Verify that funds were actually received before confirming a provider claim." />
+        {!data.settlements?.some(t=>t.status==='PENDING') ? <p className="text-sm text-[#728678]">No commission claims awaiting verification.</p> : <DataTable headers={['Provider','Invoice','Amount','Method','Reference','Submitted','Actions']}>
+          {data.settlements.filter(t=>t.status==='PENDING').map(t=><tr key={t._id}>
+            <td>{t.provider}</td><td>{t.invoiceNumber || '—'}</td><td>{formatTaka(t.amountTaka)}</td><td>{t.method}</td><td>{t.reference}</td><td>{t.createdAt ? new Date(t.createdAt).toLocaleString() : '—'}</td>
+            <td><div className="flex gap-2"><button className={primaryButton} disabled={busyId===t._id} onClick={()=>onReview(t._id,'CONFIRM')}>Verify received</button><button className={outlineButton} disabled={busyId===t._id} onClick={()=>onReview(t._id,'REJECT')}>Reject</button></div></td>
+          </tr>)}
+        </DataTable>}
+      </Surface>
+      <Surface>
+        <SurfaceHeader icon={Wallet} title="Provider payouts & outstanding settlement ledger" subtitle="For online-trip earnings, transfer money externally first, then record its reference. Partial payouts are supported." />
+        {!data.ledger.length ? <p className="text-sm text-[#728678]">No paid provider ledger entries yet.</p> : <DataTable headers={['Provider','Invoice','Direction','Remaining due','Status','Payment action']}>
+          {data.ledger.map(row=><tr key={row._id}>
+            <td><b>{row.provider}</b>{row.payoutMethod && <div className="mt-1 max-w-[200px] break-words text-xs text-[#718278]">{row.payoutMethod}: {row.payoutAccountName} / {row.payoutAccountNumber}</div>}</td><td>{row.invoiceNumber || '—'}</td>
+            <td>{row.settlementDirection==='PROVIDER_OWES_PLATFORM'?'Provider → platform':'Platform → provider'}</td>
+            <td>{formatTaka(row.remainingTaka)}</td><td><StatePill value={row.settlementStatus}/></td>
+            <td>{row.settlementDirection==='PLATFORM_OWES_PROVIDER' && row.remainingTaka>0 ? <div className="min-w-[220px] space-y-2">
+              <input className={fieldClass} type="number" min="0.01" step="0.01" max={row.remainingTaka} placeholder={`Amount (max ${row.remainingTaka})`} value={payoutForms[row._id]?.amount || ''} onChange={e=>setPayoutForms(o=>({...o,[row._id]:{...o[row._id],amount:e.target.value}}))}/>
+              <select className={fieldClass} value={payoutForms[row._id]?.method||''} onChange={e=>setPayoutForms(o=>({...o,[row._id]:{...o[row._id],method:e.target.value}}))}><option value="">Method</option><option value="BANK">Bank transfer</option><option value="BKASH">bKash</option><option value="CASH">Cash</option><option value="OTHER">Other</option></select>
+              <input className={fieldClass} maxLength={120} placeholder="Actual transaction reference" value={payoutForms[row._id]?.reference||''} onChange={e=>setPayoutForms(o=>({...o,[row._id]:{...o[row._id],reference:e.target.value}}))}/>
+              <button className={primaryButton} disabled={busyId===row._id} onClick={()=>onPayProvider(row)}>Record completed payout</button>
+            </div> : row.settlementDirection==='PROVIDER_OWES_PLATFORM' ? 'Provider submits payment for verification' : (row.settlementReference || 'Settled')}</td>
+          </tr>)}
+        </DataTable>}
+      </Surface>
+      <Surface><SurfaceHeader icon={CreditCard} title="Settlement payment history" subtitle="All provider remittances and completed admin payouts, with verification status."/>
+        {!data.settlements?.length ? <p className="text-sm text-[#728678]">No settlement transfers recorded.</p> : <DataTable headers={['Provider','Invoice','Direction','Amount','Method','Reference','Status','Review note']}>
+          {data.settlements.map(t=><tr key={t._id}><td>{t.provider}</td><td>{t.invoiceNumber || '—'}</td><td>{t.direction==='PROVIDER_OWES_PLATFORM'?'Commission received':'Provider paid'}</td><td>{formatTaka(t.amountTaka)}</td><td>{t.method}</td><td>{t.reference}</td><td><StatePill value={t.status}/></td><td>{t.reviewNote || '—'}</td></tr>)}
+        </DataTable>}
       </Surface>
     </div>
   );

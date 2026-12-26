@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { listAdminTransfers, reviewCommission, recordProviderPayout } from '../services/settlementService.js';
 import { auth, roles } from '../middleware/auth.js';
 import {
   getOverview,
@@ -33,7 +34,10 @@ router.get('/invoices', listInvoices);
 router.post('/invoices/:invoiceId/issue', issueReviewedInvoice);
 router.get('/payments', listPayments);
 router.get('/ledger', listLedger);
-router.patch('/ledger/:ledgerId/settle', settleLedgerEntry);
+// Legacy instant-settle route retired: all settlements require verified payment records.
+router.get('/settlements', listAdminTransfers);
+router.post('/settlements/payouts', recordProviderPayout);
+router.patch('/settlements/:transferId/review', reviewCommission);
 router.get('/pricing', getPricing);
 router.patch('/pricing/:ambulanceType', updatePricing);
 router.get('/audit', getAuditLogs);

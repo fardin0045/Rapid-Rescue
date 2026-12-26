@@ -14,6 +14,9 @@ export const providerProfileSchema = z.object({
   name: z.string().trim().min(2).max(120),
   district: z.string().trim().min(2).max(80),
   contact: z.string().trim().min(7).max(30),
+  payoutMethod: z.enum(['', 'BANK', 'BKASH']).default(''),
+  payoutAccountName: z.string().trim().max(120).default(''),
+  payoutAccountNumber: z.string().trim().max(80).default(''),
 }).strict();
 
 export const driverRegistrationSchema = z.object({

@@ -12,6 +12,7 @@ export const ProviderLedger = model('ProviderLedger', {
   platformCommissionTaka: { type: Number, required: true, min: 0 },
   providerNetTaka: { type: Number, required: true, min: 0 },
   settlementStatus: enumeration('OPEN SETTLED', 'OPEN'),
+  settledUnits: { type: Number, default: 0, min: 0 },
   settlementReference: { type: String, default: '', maxlength: 120 },
   settledAt: Date,
   note: { type: String, default: '', maxlength: 500 },
