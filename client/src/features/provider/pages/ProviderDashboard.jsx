@@ -62,7 +62,7 @@ export default function ProviderDashboard({ user, onLogout }) {
       {tab === 'ambulances' && <AmbulanceManager/>}
       {tab === 'drivers' && <DriverManager/>}
       {tab === 'dispatches' && <ProviderTrips/>}
-      {tab === 'finance' && <ProviderFinance/>}
+      {tab === 'finance' && <ProviderFinance providerName={provider.name}/>}
       {tab === 'payroll' && <ProviderPayroll/>}
       {tab === 'profile' && <ProviderSettings provider={provider} onSaved={setProvider}/>}
     </div>}

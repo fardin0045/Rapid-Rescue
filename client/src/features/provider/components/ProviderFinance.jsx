@@ -1,10 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Banknote, RefreshCw, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Banknote, Download, RefreshCw, Wallet } from 'lucide-react';
 import { api } from '../../../services/api';
 import { formatTaka } from '../../../components/dashboard/FareEstimate';
 import { Feedback, MetricCard, StatePill, Surface, SurfaceHeader, outlineButton, tableClass, tableWrap } from '../../../components/dashboard/Primitives';
+import { downloadInvoicePdf } from '../utils/invoicePdf';
 
-export default function ProviderFinance() {
+function ExportInvoice({ invoice, ledger, providerName }) {
+  const [failed, setFailed] = useState(false);
+  const number = invoice?.invoiceNumber || ledger?.invoiceNumber;
+  const available = number && (!invoice || (invoice.invoiceStatus === 'ISSUED' && Number.isFinite(invoice.finalTotalTaka)));
+  if (!available) return <span className="text-xs text-[#657873]">Unavailable</span>;
+
+  function handleExport() {
+    setFailed(false);
+    try {
+      downloadInvoicePdf({ invoice, ledger, providerName });
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return <>
+    <button type="button" className={`${outlineButton} whitespace-nowrap`}
+      aria-label={`Export PDF for ${number}`} onClick={handleExport}>
+      <Download size={15} aria-hidden="true"/>Export PDF
+    </button>
+    {failed && <p role="alert" className="text-xs text-red-700">Could not create PDF. Please retry.</p>}
+  </>;
+}
+
+export default function ProviderFinance({ providerName }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,6 +45,9 @@ export default function ProviderFinance() {
   }, []);
   useEffect(() => { reload(); }, [reload]);
   const totals = data?.totals || {};
+  // The ledger can include older open balances outside the latest 150 invoices.
+  const invoicesByNumber = new Map(data?.invoices?.map(row => [row.invoiceNumber, row]));
+  const ledgerByNumber = new Map(data?.ledger?.map(row => [row.invoiceNumber, row]));
   const setField = (id, field, value) => setForms(old => ({...old, [id]: {...old[id], [field]: value}}));
   async function submitCommission(row) {
     const form = forms[row._id] || {};
@@ -54,7 +82,24 @@ export default function ProviderFinance() {
     </div>
     <Surface>
       <SurfaceHeader icon={Wallet} title="Settlement ledger" subtitle="Cash collections create commission due to RapidRescue. Online payments create provider payouts due from the platform." action={<button className={outlineButton} onClick={reload} disabled={loading}><RefreshCw size={15}/>Refresh</button>}/>
-      {!data?.ledger?.length ? <p className="!mb-0 text-sm text-[#728678]">No paid trips have been recorded yet.</p> : <div className={tableWrap}><table className={tableClass}><thead><tr><th>Invoice</th><th>Collection</th><th>Settlement direction</th><th>Commission</th><th>Provider share</th><th>Status</th></tr></thead><tbody>{data.ledger.map(row => <tr key={row._id}><td><b>{row.invoiceNumber || '—'}</b></td><td>{row.collectionMethod}</td><td>{row.settlementDirection === 'PROVIDER_OWES_PLATFORM' ? 'You owe platform' : 'Platform owes you'}</td><td>{formatTaka(row.platformCommissionTaka)}</td><td>{formatTaka(row.providerNetTaka)}</td><td><StatePill value={row.settlementStatus}/></td></tr>)}</tbody></table></div>}
+      {!data?.ledger?.length ? <p className="!mb-0 text-sm text-[#728678]">No paid trips have been recorded yet.</p> : (
+        <div className={tableWrap}>
+          <table className={tableClass}>
+            <thead><tr><th>Invoice</th><th>Collection</th><th>Settlement direction</th><th>Commission</th><th>Provider share</th><th>Status</th><th>Download</th></tr></thead>
+            <tbody>{data.ledger.map(row => (
+              <tr key={row._id}>
+                <td><b>{row.invoiceNumber || '—'}</b></td>
+                <td>{row.collectionMethod}</td>
+                <td>{row.settlementDirection === 'PROVIDER_OWES_PLATFORM' ? 'You owe platform' : 'Platform owes you'}</td>
+                <td>{formatTaka(row.platformCommissionTaka)}</td>
+                <td>{formatTaka(row.providerNetTaka)}</td>
+                <td><StatePill value={row.settlementStatus}/></td>
+                <td><ExportInvoice providerName={providerName} ledger={row} invoice={invoicesByNumber.get(row.invoiceNumber)}/></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
     </Surface>
     <Surface>
       <SurfaceHeader icon={ArrowUpRight} title="Pay outstanding commission" subtitle="Submit one cash-trip invoice payment at a time. Partial payments are supported after admin verification."/>
@@ -83,7 +128,24 @@ export default function ProviderFinance() {
     </Surface>
     <Surface>
       <SurfaceHeader icon={Banknote} title="Trip invoices" subtitle="Final invoices and payment status for your ambulance service."/>
-      {!data?.invoices?.length ? <p className="!mb-0 text-sm text-[#728678]">No invoices yet.</p> : <div className={tableWrap}><table className={tableClass}><thead><tr><th>Invoice</th><th>Issued</th><th>Gross fare</th><th>Platform fee</th><th>Provider share</th><th>Payment</th></tr></thead><tbody>{data.invoices.map(row => <tr key={row.invoiceNumber}><td><b>{row.invoiceNumber}</b></td><td>{row.issuedAt ? new Date(row.issuedAt).toLocaleDateString() : '—'}</td><td>{row.finalTotalTaka == null ? 'Review' : formatTaka(row.finalTotalTaka)}</td><td>{row.platformCommissionTaka == null ? '—' : formatTaka(row.platformCommissionTaka)}</td><td>{row.providerNetTaka == null ? '—' : formatTaka(row.providerNetTaka)}</td><td><StatePill value={row.paymentStatus}/></td></tr>)}</tbody></table></div>}
+      {!data?.invoices?.length ? <p className="!mb-0 text-sm text-[#728678]">No invoices yet.</p> : (
+        <div className={tableWrap}>
+          <table className={tableClass}>
+            <thead><tr><th>Invoice</th><th>Issued</th><th>Gross fare</th><th>Platform fee</th><th>Provider share</th><th>Payment</th><th>Download</th></tr></thead>
+            <tbody>{data.invoices.map(row => (
+              <tr key={row.invoiceNumber}>
+                <td><b>{row.invoiceNumber}</b></td>
+                <td>{row.issuedAt ? new Date(row.issuedAt).toLocaleDateString() : '—'}</td>
+                <td>{row.finalTotalTaka == null ? 'Review' : formatTaka(row.finalTotalTaka)}</td>
+                <td>{row.platformCommissionTaka == null ? '—' : formatTaka(row.platformCommissionTaka)}</td>
+                <td>{row.providerNetTaka == null ? '—' : formatTaka(row.providerNetTaka)}</td>
+                <td><StatePill value={row.paymentStatus}/></td>
+                <td><ExportInvoice providerName={providerName} invoice={row} ledger={ledgerByNumber.get(row.invoiceNumber)}/></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
     </Surface>
     <p className="!mb-0 text-xs !leading-relaxed !text-[#84948A]">The settlement ledger is an accounting record. Payment submissions require admin verification; admin payouts are manually recorded after an actual external transfer. No funds move through these forms.</p>
   </div>;
